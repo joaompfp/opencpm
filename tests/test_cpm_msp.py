@@ -355,3 +355,9 @@ def test_cpt_fails_where_a_constraint_absorbs_the_delay():
             [Link(1, 2), Link(2, 3)], [1, 2, 3])
     assert not r["passed"]
     assert r["absorbed_by_task_id"] == 2
+
+
+def test_the_project_engine_logs_like_the_p6_one():
+    from opencpm.msp import schedule_logged
+    dates, log = schedule_logged([Task(id=1, duration_hrs=8, remaining_hrs=8)], [], {}, ALL_HOURS, Options(project_start=dt(2026, 3, 2, 8)))
+    assert log.engine == "msp" and log.applied == () and log.refusal is None and dates[1].es is not None

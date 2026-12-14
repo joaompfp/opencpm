@@ -3,6 +3,20 @@
 A rule change always gets an entry here, so a program that pins a tag can read what moves when it
 upgrades.
 
+## 0.7.0
+
+Settings the engine ignored or assumed are now named (XERlock#139, Phase 0). No date changes.
+
+- `Options.use_project_end_for_float`: the flag was read and never reached the engine. On is what the engine does
+  (verified on every export compared); off is warned by name, not modelled.
+- Unknown float type and lag calendar values are warned, not defaulted in silence. `Options.assumed` records what a
+  file did not state (float type, lag calendar, progress mode) and `warnings` says it.
+- `float_path_data` is true when the numbers sit on activities or relationships; the doc now says the engine does
+  not refuse, the writer does (it said "see refusal_reason", which never checked it).
+- `msp.schedule_logged`, the Project engine's counterpart of `p6.schedule_logged`.
+- `montecarlo.triangular` and `montecarlo.percentile` are public: the one sampling and percentile definition
+  XERlock's risk simulation now shares.
+
 ## 0.6.0
 
 - `pmxml`: Primavera P6 XML in. `read_tables` maps the XML onto the tables a .xer has (the mapping XERlock's

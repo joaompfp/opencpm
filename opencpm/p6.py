@@ -88,11 +88,22 @@ class Options:
     ss_lag_from_actual_start: bool = False
     # enable_multiple_longest_path_calc: changes which paths P6 reports, never a date.
     multiple_float_paths: bool = False
-    # float_path numbers are stored on the activities. A report is unaffected; a write-back would
-    # have to carry them, so it declines (see `refusal_reason`).
+    # float_path numbers are stored on the activities or relationships. The engine computes and compares
+    # as usual; the engine never writes a file, so it does not refuse. A program that writes recalculated
+    # dates back must decline such a file (it would have to carry the numbers): XERlock's writer does.
     float_path_data: bool = False
+    # PROJECT/SCHEDOPTIONS sched_use_project_end_date_for_float. True: late dates are anchored on the "must
+    # finish by" date when there is one (what the engine always does, and what every export compared has
+    # needed). False: not modelled, only warned (no export with the flag off has been compared). None: absent.
+    use_project_end_for_float: Optional[bool] = None
+    # Settings the file did not state and the engine therefore assumed, by name; named in `warnings`.
+    assumed: tuple = ()
     # PROJECT.plan_start_date: unstarted work does not start before it, even when the data date is earlier.
     plan_start: Optional[datetime] = None
+
+
+KNOWN_FLOAT_TYPES = ("FT_FF", "FT_SF", "FT_SmallestFloat")
+KNOWN_LAG_CALENDARS = ("rcal_Predecessor", "rcal_Successor", "rcal_24Hour", "rcal_ProjDefault")
 
 
 def lag_calendar(basis: str, pred_cal: WorkCalendar, succ_cal: WorkCalendar,
@@ -134,6 +145,18 @@ def warnings(tasks, links, opts: Options) -> list:
     """What the engine did differently from a plain run on this file without refusing it, in words
     a reader can act on. Nothing is silent: each thing it ignores or cannot carry is named here."""
     out = []
+    if opts.use_project_end_for_float is False and opts.must_finish:
+        out.append("the file switches off using the project's Must Finish By date for float, and the engine does not "
+                   "model that: it anchors late dates and float on that date as it does when the option is on, "
+                   "so float and late dates may differ from P6's (no export with the option off has been compared)")
+    if opts.float_type not in KNOWN_FLOAT_TYPES:
+        out.append(f"float type {opts.float_type!r} is not one the engine knows: it computes the smaller of "
+                   "start and finish float")
+    if opts.lag_calendar not in KNOWN_LAG_CALENDARS:
+        out.append(f"relationship lag calendar {opts.lag_calendar!r} is not one the engine knows: lags are "
+                   "measured on the predecessor's calendar")
+    for name, value in opts.assumed:
+        out.append(f"the file does not state its {name}: the engine assumed {value}")
     if opts.multiple_float_paths:
         out.append("multiple float path calculation is switched on: it changes which paths P6 reports, "
                    "not a date, so dates and float are checked as usual and only the longest path is reported")
