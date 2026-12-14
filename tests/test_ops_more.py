@@ -454,3 +454,14 @@ def test_completed_work_needs_no_duration_in_a_csv():
     done = doc.activities[0]
     assert done.fields["status_code"] == "TK_Complete" and done.fields["remain_drtn_hr_cnt"] == "0"
     assert done.fields["target_drtn_hr_cnt"] == "0"
+
+
+@pytest.mark.parametrize("hrs", ["x", None, True])
+def test_hours_per_day_that_is_not_a_number_is_refused_not_a_crash(hrs):
+    with pytest.raises(OpError, match="hours per day"):
+        translate_csv.from_csv("id,duration_days\n1,1\n", "pred,succ\n", DD, hours_per_day=hrs)
+
+
+def test_a_duration_that_is_not_a_number_is_named_even_on_completed_work():
+    with pytest.raises(OpError, match="not a number of days"):
+        translate_csv.from_csv("id,duration_days,status\n1,FS,complete\n", "pred,succ\n", DD)

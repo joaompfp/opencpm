@@ -36,7 +36,8 @@ def from_csv(activities: str, relationships: str, data_date: str, hours_per_day:
         datetime.strptime(data_date, "%Y-%m-%d %H:%M")
     except (TypeError, ValueError):
         raise OpError("a CSV carries no data date: give one, as YYYY-MM-DD HH:MM") from None
-    if not 0 < hours_per_day <= 12 or round(hours_per_day * 60) != hours_per_day * 60:
+    if not isinstance(hours_per_day, (int, float)) or isinstance(hours_per_day, bool) \
+            or not 0 < hours_per_day <= 12 or round(hours_per_day * 60) != hours_per_day * 60:
         raise OpError("hours per day must be above 0 and at most 12, in whole minutes")
     try:
         tasks = csvin.read_activities(activities, hours_per_day)       # these two read and refuse as the CSV reader does
@@ -62,7 +63,10 @@ def from_csv(activities: str, relationships: str, data_date: str, hours_per_day:
     for r in rows:
         status = _STATUS[r.get("status", "").replace(" ", "").replace("_", "").lower()]
         # Completed work has nothing remaining, so the reader this validates with takes it without a duration.
-        d = (float(r["duration_days"]) if r["duration_days"] or status != "TK_Complete" else 0.0) * hrs
+        try:
+            d = (csvin._num(r["duration_days"], "activities", 0) if r["duration_days"] or status != "TK_Complete" else 0.0) * hrs
+        except csvin.CsvError:
+            raise OpError(f"activity {r['id']}: {r['duration_days']!r} is not a number of days") from None
         row = {"task_id": r["id"], "proj_id": "1", "wbs_id": "1", "clndr_id": "1", "task_type": "TT_Task",
                "task_code": r.get("code") or r["id"], "task_name": r.get("name", ""), "status_code": status,
                "target_drtn_hr_cnt": _g(d), "remain_drtn_hr_cnt": "0" if status == "TK_Complete" else _g(d)}
