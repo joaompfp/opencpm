@@ -88,6 +88,8 @@ class Document:
     activities: list = field(default_factory=list)
     relationships: list = field(default_factory=list)
     schema_version: int = SCHEMA_VERSION
+    log: list = field(default_factory=list)          # the operations applied since import (opencpm.ops)
+    dropped: dict = field(default_factory=dict)      # table -> rows the file had that the document does not hold
 
     def projection(self) -> "Projection":
         return Projection.of(self)
@@ -172,4 +174,6 @@ def from_tables(tables: dict, project_id: Optional[str] = None,
         doc.relationships.append(Relationship(
             new_id(), src("TASKPRED", r.get("task_pred_id", "")), r,
             act_of.get(r.get("pred_task_id", "")), act_of.get(r.get("task_id", "")), r.get("pred_type", ""), lag))
+    held = {"CALENDAR", "PROJECT", "PROJWBS", "TASK", "SCHEDOPTIONS", "TASKPRED"}
+    doc.dropped = {t: len(rows) for t, rows in tables.items() if t not in held and rows}
     return doc

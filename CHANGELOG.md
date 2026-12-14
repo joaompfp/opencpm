@@ -3,6 +3,22 @@
 A rule change always gets an entry here, so a program that pins a tag can read what moves when it
 upgrades.
 
+## 0.9.0
+
+The rest of the native document (XERlock#139, section 2). No date changes.
+
+- `opencpm.store`: the document at rest as canonical JSON (same document, same bytes), with a schema version and
+  step-by-step migrations. A document from a newer schema is refused, not half-read.
+- `opencpm.ops`: the only way a document is edited. `set`, `add_activity`, `delete_activity`, `link`, `unlink`,
+  `set_setting`; each is checked whole and refused by name (OpError) before it changes anything, and is logged as
+  applied, with the value a change replaced. `replay(base, log)` gives the same document. A link that would close a
+  loop is refused.
+- `opencpm.translate`: `.xer` in and out of the document. `to_xer` returns the text and a `Loss`: tables the source had
+  and the document never held, calendars whose text had to be generated from a working pattern (P6 XML), activities
+  created here, values whose tab or line break had to become a space. Every column of the six tables survives a round
+  trip, and a P6 XML file written as .xer recalculates to the same dates.
+- `Document.log` and `Document.dropped`.
+
 ## 0.8.0
 
 The native document, read-only first step (XERlock#139, section 2). No date changes.
