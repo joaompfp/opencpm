@@ -83,7 +83,7 @@ def to_xer(doc: model.Document) -> tuple:
             generated += 1
         cal_rows.append(row)
     if generated:
-        loss.notes.append(f"{generated} calendar(s) had no stored text (P6 XML keeps the working pattern apart): "
+        loss.notes.append(f"{generated} calendar(s) had no stored text (P6 XML keeps the working pattern apart, and an edit empties the text): "
                           "the text is generated from the pattern")
     native = sum(1 for a in doc.activities if a.source.format == "native")
     if native:

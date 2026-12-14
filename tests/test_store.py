@@ -40,13 +40,22 @@ def test_a_newer_schema_is_refused_not_half_read():
         store.loads(json.dumps(d))
 
 
-def test_an_older_schema_is_migrated_step_by_step(monkeypatch):
+def test_a_version_1_document_is_migrated_to_the_current_schema():
     import json
     d = store.to_dict(doc())
-    monkeypatch.setattr(model, "SCHEMA_VERSION", 2)
-    monkeypatch.setitem(store.MIGRATIONS, 1, lambda x: {**x, "dropped": {"migrated": 1}})
+    del d["libraries"]
+    d["schema_version"] = 1
     out = store.loads(json.dumps(d))
-    assert out.schema_version == 2 and out.dropped == {"migrated": 1}
+    assert out.schema_version == model.SCHEMA_VERSION and out.libraries == {}
+
+
+def test_migrations_run_one_step_at_a_time(monkeypatch):
+    import json
+    d = store.to_dict(doc())
+    monkeypatch.setattr(model, "SCHEMA_VERSION", model.SCHEMA_VERSION + 1)
+    monkeypatch.setitem(store.MIGRATIONS, model.SCHEMA_VERSION - 1, lambda x: {**x, "dropped": {"migrated": 1}})
+    out = store.loads(json.dumps(d))
+    assert out.schema_version == model.SCHEMA_VERSION and out.dropped == {"migrated": 1}
 
 
 @pytest.mark.parametrize("text", ["", "[]", "{}", '{"schema_version": 1}', '{"schema_version": "x"}', "not json"])

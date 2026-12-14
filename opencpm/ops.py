@@ -17,6 +17,8 @@ import uuid
 from typing import Callable, Optional
 
 from opencpm import model
+from opencpm.opbase import OpError, _activity, _next_key  # noqa: F401  (OpError is part of this module's contract)
+from opencpm import library, ops_progress, ops_structure
 from opencpm.core import LogicLoop  # noqa: F401  (re-exported: the loop a link would close is refused with it)
 
 LINK_TYPES = ("PR_FS", "PR_SS", "PR_FF", "PR_SF")
@@ -29,22 +31,6 @@ OPTIONAL_FIELDS = {"act_start_date", "act_end_date", "cstr_type", "cstr_date", "
                    "expect_end_date", "suspend_date", "resume_date", "phys_complete_pct", "complete_pct_type",
                    "restart_date", "reend_date"}
 MIRRORED = {"task_code": "code", "task_name": "name"}
-
-
-class OpError(ValueError):
-    """The operation is refused; the document is as it was."""
-
-
-def _activity(doc, uid):
-    a = next((a for a in doc.activities if a.id == uid), None)
-    if a is None:
-        raise OpError(f"no such activity: {uid}")
-    return a
-
-
-def _next_key(objs) -> str:
-    keys = [int(o.source.key) for o in objs if o.source.key.isdigit()]
-    return str(max(keys, default=0) + 1)
 
 
 def _next_task_key(doc) -> str:
@@ -177,6 +163,7 @@ def _set_setting(doc, op, new_id):
 OPERATIONS: dict[str, Callable] = {
     "set": _set, "add_activity": _add_activity, "delete_activity": _delete_activity,
     "link": _link, "unlink": _unlink, "set_setting": _set_setting,
+    **ops_progress.OPERATIONS, **ops_structure.OPERATIONS, "adopt_library": library.adopt,
 }
 
 

@@ -11,9 +11,12 @@ Primavera P6 and Microsoft Project.
     opencpm.pmxml Primavera P6 XML as the tables a .xer has
     opencpm.model the native document: objects with a UUID of their own, the engine's input derived from it
     opencpm.store, ops, translate   the document at rest, edited by logged operations, in and out of .xer
+    opencpm.ops_progress, ops_structure   the operations for progress, constraints, WBS and calendars
+    opencpm.lineage, library   compare two states by identity; shared calendars adopted by id and version
+    opencpm.translate_csv   the document in and out of two CSV tables
     opencpm.csvin activities and relationships from CSV
 
 Pure Python, standard library only: it also runs in a browser under Pyodide.
 """
 
-__version__ = "0.9.0"
+__version__ = "0.10.0"
