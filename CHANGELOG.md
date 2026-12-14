@@ -3,6 +3,12 @@
 A rule change always gets an entry here, so a program that pins a tag can read what moves when it
 upgrades.
 
+## 0.6.0
+
+- `pmxml`: Primavera P6 XML in. `read_tables` maps the XML onto the tables a .xer has (the mapping XERlock's
+  reader had, now here and used by it), `recalculate` runs the engine on it. `xer.recalculate_tables` is the shared
+  step for both formats. Not yet: SDEF.
+
 ## 0.5.0
 
 - `redundant.logically_redundant`: finish-to-start links already forced by another chain, whatever the durations;
