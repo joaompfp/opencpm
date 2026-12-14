@@ -243,6 +243,12 @@ def recalculate(text: str, project_id: Optional[str] = None) -> Recalculation:
     check `opencpm.p6.refusal_reason` first to learn whether a file uses what the engine does
     not carry."""
     tables = parse_tables(text)
+    cals, default = calendars_of(tables)
+    return recalculate_tables(tables, cals, default, project_id)
+
+
+def recalculate_tables(tables: dict, cals: dict, default, project_id: Optional[str] = None) -> Recalculation:
+    """`recalculate` on tables already read (from a .xer or from P6 XML) with their calendars."""
     projects = tables.get("PROJECT", [])
     if project_id is None:
         # The project that owns the most activities: a file often carries empty baseline projects first.
@@ -256,7 +262,6 @@ def recalculate(text: str, project_id: Optional[str] = None) -> Recalculation:
     pid = project["proj_id"]
     sched = next((r for r in tables.get("SCHEDOPTIONS", []) if r.get("proj_id") == pid), {})
     tasks, links, opts = engine_input(tables.get("TASK", []), tables.get("TASKPRED", []), project, sched)
-    cals, default = calendars_of(tables)
     dates = cpm.schedule(tasks, links, cals, default, opts)
     stored = stored_dates(tables.get("TASK", []), pid)
     return Recalculation(pid, opts, dates, stored, cpm.differences(dates, stored))
