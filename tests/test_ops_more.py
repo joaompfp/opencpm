@@ -446,3 +446,11 @@ def test_adopting_a_library_given_anything_either_works_whole_or_refuses_whole()
             assert doc == before, bad
         except Exception as e:
             raise AssertionError(f"{bad} raised {type(e).__name__}: {e}")
+
+
+def test_completed_work_needs_no_duration_in_a_csv():
+    doc = translate_csv.from_csv("id,duration_days,status,start,finish\n1,,complete,2026-03-02T08:00,2026-03-02T16:00\n2,3,\n",
+                                 "pred,succ\n1,2\n", DD)
+    done = doc.activities[0]
+    assert done.fields["status_code"] == "TK_Complete" and done.fields["remain_drtn_hr_cnt"] == "0"
+    assert done.fields["target_drtn_hr_cnt"] == "0"

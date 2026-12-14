@@ -61,7 +61,8 @@ def from_csv(activities: str, relationships: str, data_date: str, hours_per_day:
     task_rows = []
     for r in rows:
         status = _STATUS[r.get("status", "").replace(" ", "").replace("_", "").lower()]
-        d = float(r["duration_days"]) * hrs
+        # Completed work has nothing remaining, so the reader this validates with takes it without a duration.
+        d = (float(r["duration_days"]) if r["duration_days"] or status != "TK_Complete" else 0.0) * hrs
         row = {"task_id": r["id"], "proj_id": "1", "wbs_id": "1", "clndr_id": "1", "task_type": "TT_Task",
                "task_code": r.get("code") or r["id"], "task_name": r.get("name", ""), "status_code": status,
                "target_drtn_hr_cnt": _g(d), "remain_drtn_hr_cnt": "0" if status == "TK_Complete" else _g(d)}
