@@ -603,3 +603,25 @@ def test_suspend_and_resume_apply_under_progress_override_too():
     o = opts(progress_mode="override")
     d = run([_active(suspend_date=dt(2026, 2, 27, 16), resume_date=dt(2026, 3, 4, 8))], o=o)[1]
     assert d.es == dt(2026, 3, 4, 8)
+
+
+# ── Settings the engine ignores or assumes are named, not silent ──────────────
+
+def test_a_switched_off_must_finish_anchor_is_warned_by_name_not_modelled():
+    from opencpm.p6 import warnings
+    o = opts(must_finish=dt(2026, 4, 1, 16), use_project_end_for_float=False)
+    assert any("Must Finish By" in w for w in warnings([task(1)], [], o))
+    assert not warnings([task(1)], [], opts(must_finish=dt(2026, 4, 1, 16), use_project_end_for_float=True))
+    assert not warnings([task(1)], [], opts(use_project_end_for_float=False))   # nothing to anchor on
+
+
+def test_an_unknown_float_type_or_lag_calendar_is_warned_not_defaulted_in_silence():
+    from opencpm.p6 import warnings
+    w = warnings([task(1)], [], opts(float_type="FT_Bogus", lag_calendar="rcal_Bogus"))
+    assert any("FT_Bogus" in x for x in w) and any("rcal_Bogus" in x for x in w)
+
+
+def test_what_the_file_did_not_state_is_named():
+    from opencpm.p6 import warnings
+    w = warnings([task(1)], [], opts(assumed=(("relationship lag calendar", "the predecessor's calendar"),)))
+    assert w == ["the file does not state its relationship lag calendar: the engine assumed the predecessor's calendar"]

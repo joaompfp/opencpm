@@ -45,7 +45,8 @@ class MonteCarlo:
                   "own logic; seeded and reproducible; simulation statistics, not forecasts and not P6's QSRA")
 
 
-def _triangular(rng, low, mode, high):
+def triangular(rng, low, mode, high):
+    """Inverse-CDF sample from a triangular distribution, deterministic under the rng's seed."""
     if high <= low:
         return low
     u, c = rng.random(), (mode - low) / (high - low)
@@ -54,7 +55,8 @@ def _triangular(rng, low, mode, high):
     return high - math.sqrt((1 - u) * (high - low) * (high - mode))
 
 
-def _percentile(values, p):
+def percentile(values, p):
+    """Linear interpolation between order statistics (R-7, the numpy default)."""
     ordered = sorted(values)
     k = (len(ordered) - 1) * p
     lo, hi = math.floor(k), math.ceil(k)
@@ -88,7 +90,7 @@ def simulate(tasks, links, calendars: dict, default_cal, opts, schedule, iterati
     samples = {t.id: [] for t in live}
     finishes, per_finish = [], {t.id: [] for t in tasks}
     for _ in range(iterations):
-        factor = {t.id: _triangular(rng, *ranges.get(t.id, DEFAULT_RANGE)) for t in live}
+        factor = {t.id: triangular(rng, *ranges.get(t.id, DEFAULT_RANGE)) for t in live}
         trial = [replace(t, remaining_hrs=t.remaining_hrs * factor[t.id]) if t.id in factor else t for t in tasks]
         dates = schedule(trial, links, calendars, default_cal, opts)
         ends = [d.ef for d in dates.values() if d.ef is not None]
@@ -112,6 +114,6 @@ def simulate(tasks, links, calendars: dict, default_cal, opts, schedule, iterati
         acts[t.id] = ActivityStats(
             t.id, crit[t.id] / iterations,
             pearson(samples[t.id], finishes) if t.id in samples else None,
-            when(_percentile(fin, 0.1)) if fin else None, when(_percentile(fin, 0.9)) if fin else None)
-    return MonteCarlo(iterations, seed, acts, when(_percentile(finishes, 0.1)), when(_percentile(finishes, 0.5)),
-                      when(_percentile(finishes, 0.9)))
+            when(percentile(fin, 0.1)) if fin else None, when(percentile(fin, 0.9)) if fin else None)
+    return MonteCarlo(iterations, seed, acts, when(percentile(finishes, 0.1)), when(percentile(finishes, 0.5)),
+                      when(percentile(finishes, 0.9)))

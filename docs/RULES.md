@@ -136,10 +136,20 @@ progress); or no data date. The reason is shown in place of the check. **Warning
 beside the result (`recalculation.warnings`) instead of declining the file. The multiple float
 path option (`enable_multiple_longest_path_calc`, or `float_path` set on activities) changes
 which paths P6 reports and never a date: dates and float are still compared and only the longest
-path is reported. A program that writes the recalculated dates back into a file has to decline one with
-`float_path` data, because it would have to carry the path numbers (`refusal_reason` says so). A suspend date with no resume date, or a resume
+path is reported. The engine never writes a file, so it does not refuse a file with `float_path` data (on activities or
+relationships): a program that writes recalculated dates back has to decline one, because it would have to carry the
+path numbers (XERlock's writer does). A suspend date with no resume date, or a resume
 date with no suspend date, is ignored, as P6 ignores it (Ron Winter, *The Inner Workings of P6*),
 and the warning names how many activities it concerns.
+
+**Settings the engine does not model, or assumes.** None is silent; each is a warning naming it.
+`sched_use_project_end_date_for_float` on: late dates anchor on the project's Must Finish By date when it is set
+(verified: every export compared has it on, and the one with a Must Finish By date needs it: 0 differences with,
+65 without). Off: **not modelled**, warned; no export with it off has been compared. An unknown float type or
+lag calendar value is warned, and the engine's fallback (smaller of start and finish float; the predecessor's
+calendar) is named. A setting absent from the file (no float type, no lag calendar, no scheduling options) is
+recorded as an assumption and warned; for the lag calendar the sources disagree on P6's own default (Oracle:
+successor when none is selected; forensic sources: predecessor), so the assumption is declared, not hidden.
 
 **Suspend and resume.** Work in progress with both a suspend date and a resume date has its
 remaining work start no earlier than the resume date, in every progress mode (it is a date the

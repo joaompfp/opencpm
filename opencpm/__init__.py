@@ -14,4 +14,4 @@ Primavera P6 and Microsoft Project.
 Pure Python, standard library only: it also runs in a browser under Pyodide.
 """
 
-__version__ = "0.6.0"
+__version__ = "0.7.0"

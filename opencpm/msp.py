@@ -417,6 +417,16 @@ def schedule(tasks, links, calendars: dict, default_cal, opts: Options) -> dict:
     return _Engine(tasks, links, calendars, default_cal, opts).run()
 
 
+def schedule_logged(tasks, links, calendars: dict, default_cal, opts: Options):
+    """schedule() and the record of how it ran: (dates, ScheduleLog), the same shape the P6 engine's
+    `schedule_logged` returns. Project's passes apply no rule that moves a date beyond its logic, so
+    `applied` is empty; the options in effect are recorded. A refusal belongs to the reader that builds the
+    input (it knows the file), so `refusal` is None here."""
+    dates = schedule(tasks, links, calendars, default_cal, opts)
+    return dates, cpm_core.ScheduleLog(engine="msp", options=cpm_core.options_as_data(opts), refusal=None,
+                                       warnings=(), applied=())
+
+
 def _with_remaining(t: Task, hrs: float) -> Task:
     """The task with more remaining work: its duration grows by the same amount, since
     an unstarted task's finish is its start plus the full duration."""

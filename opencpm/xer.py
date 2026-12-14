@@ -177,6 +177,15 @@ def engine_input(task_rows: list, pred_rows: list, project: dict, sched: dict):
         mode = "retained"
     else:
         mode = "actual"
+    # What the file does not state is named, not defaulted in silence (cpm.warnings says it).
+    assumed = []
+    if not sched.get("sched_float_type"):
+        assumed.append(("float type", "finish float"))
+    if not sched.get("sched_calendar_on_relationship_lag"):
+        assumed.append(("relationship lag calendar", "the predecessor's calendar (sources disagree on P6's own default)"))
+    if not sched:
+        assumed.append(("progress mode", "Retained Logic"))
+    flag = sched.get("sched_use_project_end_date_for_float")
     opts = cpm.Options(
         data_date=_dt(project.get("last_recalc_date")),
         progress_mode=mode,
@@ -189,7 +198,10 @@ def engine_input(task_rows: list, pred_rows: list, project: dict, sched: dict):
         ss_lag_from_actual_start=sched.get("sched_lag_early_start_flag") == "N",
         multiple_float_paths=sched.get("enable_multiple_longest_path_calc") == "Y"
         or any(r.get("float_path") for r in task_rows if r.get("proj_id") == pid),
-        float_path_data=any(r.get("float_path") for r in task_rows if r.get("proj_id") == pid),
+        float_path_data=any(r.get("float_path") for r in task_rows if r.get("proj_id") == pid)
+        or any(r.get("float_path") for r in pred_rows if r.get("proj_id") == pid),
+        use_project_end_for_float={"Y": True, "N": False}.get(flag),
+        assumed=tuple(assumed),
     )
     return tasks, links, opts
 
