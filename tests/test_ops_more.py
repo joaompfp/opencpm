@@ -388,3 +388,61 @@ def test_a_calendar_running_to_midnight_can_be_edited_and_shared():
     other.calendars.clear()
     ops.apply(other, {"op": "adopt_library", "library": lib})
     assert other.calendars[0].weekdays["7"] == around
+
+
+def test_a_time_past_the_end_of_the_day_is_refused_but_24_00_is_the_end_of_it():
+    doc = fresh()
+    cal = doc.calendars[0]
+    for bad in ("24:30", "25:00", "8:00", "08:60", "ab:cd"):
+        with pytest.raises(OpError, match="HH:MM"):
+            ops.apply(doc, {"op": "set_weekday", "calendar": cal.id, "weekday": "2", "periods": [{"start": "08:00", "finish": bad}]})
+    ops.apply(doc, {"op": "set_weekday", "calendar": cal.id, "weekday": "2", "periods": [{"start": "08:00", "finish": "24:00"}]})
+
+
+def test_a_library_that_is_wrong_in_its_second_calendar_changes_nothing():
+    doc = fresh()
+    lib = library.publish(doc, "shop", 1)
+    lib["version"] = 2
+    good = copy.deepcopy(lib["calendars"][0])
+    good["id"] = "other-calendar"
+    before = copy.deepcopy(doc)
+    for broken in ({"id": "x"}, {"id": "x", "name": "n"}, {"id": "x", "name": "n", "weekdays": {}},
+                   {"id": "x", "name": 5, "weekdays": {}, "exceptions": []}, "text",
+                   {"id": "x", "name": "n", "weekdays": {}, "exceptions": [{"date": "soon", "periods": []}]},
+                   {"id": "x", "name": "n", "weekdays": {}, "exceptions": [{"periods": []}]},
+                   {"id": "x", "name": "n", "weekdays": {}, "exceptions": ["2030-01-01"]}):
+        with pytest.raises(OpError):
+            ops.apply(doc, {"op": "adopt_library", "library": {**lib, "calendars": [good, broken]}})
+        assert doc == before
+
+
+def test_adopting_a_library_given_anything_either_works_whole_or_refuses_whole():
+    import random
+    rnd = random.Random(11)
+    base = fresh()
+    lib = library.publish(base, "shop", 1)
+    lib["version"] = 2
+    junk = [None, 0, "x", [], {}, "2030-01-01", [{"start": "08:00", "finish": "12:00"}], [{"start": 1}], True, -1]
+    for _ in range(1500):
+        bad = copy.deepcopy(lib)
+        node = bad
+        for _ in range(rnd.randint(1, 4)):       # walk to a random place and damage it
+            keys = list(node) if isinstance(node, dict) else list(range(len(node)))
+            if not keys:
+                break
+            k = rnd.choice(keys)
+            if rnd.random() < 0.4 or not isinstance(node[k], (dict, list)):
+                if rnd.random() < 0.3 and isinstance(node, dict):
+                    del node[k]
+                else:
+                    node[k] = rnd.choice(junk)
+                break
+            node = node[k]
+        doc = copy.deepcopy(base)
+        before = copy.deepcopy(doc)
+        try:
+            ops.apply(doc, {"op": "adopt_library", "library": bad})
+        except OpError:
+            assert doc == before, bad
+        except Exception as e:
+            raise AssertionError(f"{bad} raised {type(e).__name__}: {e}")

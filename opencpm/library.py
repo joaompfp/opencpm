@@ -14,6 +14,7 @@ the document already holds that version or a newer one.
 """
 
 import copy
+from datetime import date as _date
 
 from opencpm import model
 from opencpm.opbase import OpError, _next_key
@@ -35,10 +36,14 @@ def publish(doc: model.Document, library_id: str, version: int, names=None) -> d
 
 
 def _check(lib) -> None:
-    if not isinstance(lib, dict) or not lib.get("id") or not isinstance(lib.get("version"), int) or lib["version"] < 1:
+    if not isinstance(lib, dict) or not isinstance(lib.get("id"), str) or not lib["id"] \
+            or not isinstance(lib.get("version"), int) or isinstance(lib["version"], bool) or lib["version"] < 1:
         raise OpError("not a library: it needs an id and a version")
-    ids = [c.get("id") for c in lib.get("calendars") or []]
-    if not ids or not all(ids) or len(set(ids)) != len(ids):
+    cals = lib.get("calendars")
+    if not isinstance(cals, list) or not cals or not all(isinstance(c, dict) for c in cals):
+        raise OpError("a library's calendars each need a distinct id")
+    ids = [c.get("id") for c in cals]
+    if not all(isinstance(i, str) and i for i in ids) or len(set(ids)) != len(ids):
         raise OpError("a library's calendars each need a distinct id")
 
 
@@ -51,10 +56,21 @@ def adopt(doc: model.Document, op: dict, new_id=None) -> dict:
                       f"version {lib['version']} adds nothing")
     from opencpm.ops_structure import _periods     # the same checks a calendar edit gets
     for c in lib["calendars"]:
-        if set(c.get("weekdays", {})) - set("1234567"):
-            raise OpError(f"calendar {c.get('name')!r}: a weekday is 1 to 7")
-        for ps in [*c.get("weekdays", {}).values(), *[e.get("periods", []) for e in c.get("exceptions", [])]]:
+        label = f"calendar {c.get('name')!r}" if isinstance(c, dict) else "a calendar"
+        if not isinstance(c, dict) or not isinstance(c.get("name"), str) or not isinstance(c.get("weekdays"), dict) \
+                or not isinstance(c.get("exceptions"), list):
+            raise OpError(f"{label}: a library calendar has an id, a name, weekdays and exceptions")
+        if set(c["weekdays"]) - set("1234567"):
+            raise OpError(f"{label}: a weekday is 1 to 7")
+        for ps in c["weekdays"].values():
             _periods(ps)
+        for e in c["exceptions"]:
+            try:
+                _date.fromisoformat(e["date"])
+                _periods(e["periods"])
+            except (TypeError, KeyError, ValueError) as err:
+                raise OpError(f"{label}: an exception needs a date (YYYY-MM-DD) and its working periods"
+                              + (f" ({err})" if isinstance(err, OpError) else "")) from None
     added, updated = [], []
     for c in lib["calendars"]:
         mine = next((x for x in doc.calendars if x.id == c["id"]), None)

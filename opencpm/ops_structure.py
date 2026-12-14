@@ -28,7 +28,8 @@ def _calendar(doc, uid):
 def _clock(v, what):
     try:
         h, m = str(v).split(":")
-        if not (len(h) == 2 and len(m) == 2 and 0 <= int(h) <= 24 and 0 <= int(m) < 60):
+        if not (len(h) == 2 and len(m) == 2 and h.isdigit() and m.isdigit() and 0 <= int(m) < 60
+                and (int(h) < 24 or (int(h) == 24 and int(m) == 0))):    # 24:00 is the end of the day, 24:30 is not a time
             raise ValueError
     except ValueError:
         raise OpError(f"{what} must be a time as HH:MM") from None
