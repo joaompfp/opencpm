@@ -42,6 +42,15 @@ def _next_key(objs) -> str:
     return str(max(keys, default=0) + 1)
 
 
+def _next_task_key(doc) -> str:
+    """A task id no row of the document uses: an activity's, or one a relationship names (a
+    predecessor in another project has an id here that no activity carries)."""
+    keys = [int(a.source.key) for a in doc.activities if a.source.key.isdigit()]
+    for r in doc.relationships:
+        keys += [int(r.fields[f]) for f in ("task_id", "pred_task_id") if str(r.fields.get(f, "")).isdigit()]
+    return str(max(keys, default=0) + 1)
+
+
 def _reaches(doc, start, goal) -> bool:
     nxt: dict = {}
     for r in doc.relationships:
@@ -92,7 +101,7 @@ def _add_activity(doc, op, new_id):
     uid = op.get("id") or new_id()
     if any(o.id == uid for o in doc.activities):
         raise OpError(f"id already in use: {uid}")
-    key = _next_key(doc.activities)
+    key = _next_task_key(doc)
     row = {"task_id": key, "proj_id": doc.project.fields["proj_id"], "task_type": "TT_Task",
            "status_code": "TK_NotStart", "task_code": code, "task_name": name,
            "wbs_id": wbs.source.key if wbs else "", "clndr_id": cal.source.key if cal else "",
@@ -147,9 +156,17 @@ def _set_setting(doc, op, new_id):
     f, value = op.get("field"), op.get("value")
     if not isinstance(f, str) or not isinstance(value, str) or "\t" in value or "\n" in value:
         raise OpError("a setting is a field name and a text value")
-    was = doc.settings.get(f)
+    recorded = dict(op)
+    if not doc.settings:
+        # A file with no SCHEDOPTIONS row is scheduled under the engine's defaults, and a row
+        # that exists says otherwise (an empty one means Actual Dates). The row this creates
+        # belongs to the project and keeps the default the file had, so an unrelated setting
+        # does not change how in-progress work is scheduled.
+        doc.settings = {"proj_id": doc.project.fields["proj_id"], "sched_retained_logic": "Y"}
+        recorded["created_row"] = dict(doc.settings)
+    recorded["was"] = doc.settings.get(f)
     doc.settings[f] = value
-    return {**op, "was": was}
+    return recorded
 
 
 OPERATIONS: dict[str, Callable] = {

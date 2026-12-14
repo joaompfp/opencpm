@@ -99,3 +99,29 @@ def test_deleting_an_activity_takes_its_links_with_it():
     ops.apply(doc, {"op": "delete_activity", "activity": r.pred})
     assert all(r.pred not in (x.pred, x.succ) for x in doc.relationships)
     ops.apply(doc, {"op": "unlink", "relationship": doc.relationships[0].id})
+
+
+def test_a_new_activity_never_takes_the_id_a_predecessor_in_another_project_has():
+    doc = fresh()
+    top = max(int(a.source.key) for a in doc.activities)
+    doc.relationships.append(model.Relationship("x1", model.Source("xer", "TASKPRED", "9999"),
+        {"task_pred_id": "9999", "task_id": doc.activities[0].source.key, "pred_task_id": str(top + 1),
+         "proj_id": doc.project.fields["proj_id"], "pred_proj_id": "other", "pred_type": "PR_FS", "lag_hr_cnt": "0"},
+        None, doc.activities[0].id, "PR_FS", 0.0))
+    a = ops.apply(doc, {"op": "add_activity", "code": "NEW", "duration_hrs": 8})["id"]
+    new = next(x for x in doc.activities if x.id == a)
+    assert int(new.source.key) == top + 2
+
+
+def test_the_first_setting_of_a_file_without_options_keeps_its_progress_mode_and_its_project():
+    t = xer.parse_tables(SAMPLE.read_text(encoding="cp1252"))
+    t["SCHEDOPTIONS"] = []
+    doc = model.from_tables(t)
+    assert doc.projection().options.progress_mode == "retained"
+    ops.apply(doc, {"op": "set_setting", "field": "sched_float_type", "value": "FT_TF"})
+    assert doc.projection().options.progress_mode == "retained"
+    assert doc.settings["proj_id"] == doc.project.fields["proj_id"]
+    # and the setting survives the file: written, read back
+    from opencpm import translate
+    back = translate.from_xer(translate.to_xer(doc)[0])
+    assert back.settings["sched_float_type"] == "FT_TF" and back.projection().options.progress_mode == "retained"
