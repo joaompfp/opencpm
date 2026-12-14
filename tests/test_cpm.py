@@ -2,7 +2,7 @@
 
 Every expected value is a hand calculation on the calendar at the top: an 8-hour,
 five-day week, 08:00-16:00. Monday 2026-03-02 08:00 is the data date unless a test
-says otherwise. P6 is the reference for every rule; docs/METHODOLOGY.md states each.
+says otherwise. P6 is the reference for every rule; docs/RULES.md states each.
 """
 
 from datetime import datetime as dt
