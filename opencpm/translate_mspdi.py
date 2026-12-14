@@ -1,0 +1,203 @@
+"""
+The document written as MSPDI, the XML Microsoft Project opens.
+
+Written, not read: reading a Project file is XERlock's reader (backend/mspdi.py), and what this module
+writes is checked by reading it back there. The file carries what the document holds that MSPDI has a place
+for (calendars and their exceptions, WBS as summary tasks, tasks with their durations, constraints and actual
+dates, and the links) and the `Loss` says, in words, what it does not carry.
+
+Dates the engine calculated are NOT written: Microsoft Project calculates them when it opens the file, under
+its own rules, and the two can differ. Nothing here claims they match; the file has not been opened in
+Microsoft Project by this library's tests.
+
+    xml, loss = translate_mspdi.to_mspdi(doc)
+"""
+
+from datetime import date, datetime
+from xml.etree import ElementTree as ET
+
+from opencpm import model, translate
+
+NS = "http://schemas.microsoft.com/project"
+# P6 constraint -> MSPDI ConstraintType (0 ASAP, 1 ALAP, 2 MSO, 3 MFO, 4 SNET, 5 SNLT, 6 FNET, 7 FNLT)
+CONSTRAINT = {"CS_ALAP": 1, "CS_MSO": 2, "CS_MEO": 3, "CS_MSOA": 4, "CS_MSOB": 5, "CS_MEOA": 6, "CS_MEOB": 7,
+              "CS_MANDSTART": 2, "CS_MANDFIN": 3}
+LINK_TYPE = {"PR_FF": 0, "PR_FS": 1, "PR_SF": 2, "PR_SS": 3}
+
+
+def _iso(hrs: float) -> str:
+    minutes = round(hrs * 60)
+    return f"PT{minutes // 60}H{minutes % 60}M0S"
+
+
+def _stamp(v: str) -> str:
+    return datetime.strptime(v.strip(), "%Y-%m-%d %H:%M").strftime("%Y-%m-%dT%H:%M:%S")
+
+
+def _sub(parent, tag, text=None):
+    el = ET.SubElement(parent, f"{{{NS}}}{tag}")
+    if text is not None:
+        el.text = str(text)
+    return el
+
+
+def _times(parent, periods):
+    wt = _sub(parent, "WorkingTimes")
+    for p in periods:
+        t = _sub(wt, "WorkingTime")
+        _sub(t, "FromTime", p["start"] + ":00")
+        _sub(t, "ToTime", ("24:00" if p["finish"] == "00:00" else p["finish"]) + ":00")
+
+
+def to_mspdi(doc: model.Document) -> tuple:
+    """(the XML text, the Loss)."""
+    loss = translate.Loss()
+    ET.register_namespace("", NS)
+    root = ET.Element(f"{{{NS}}}Project")
+    f = doc.project.fields
+    _sub(root, "SaveVersion", 14)
+    _sub(root, "Name", doc.project.name or "openCPM")
+    _sub(root, "ScheduleFromStart", 1)
+    default = next((c for c in doc.calendars if c.default), doc.calendars[0] if doc.calendars else None)
+    uid_of_cal = {c.id: str(i + 1) for i, c in enumerate(doc.calendars)}
+    if default:
+        _sub(root, "CalendarUID", uid_of_cal[default.id])
+    if f.get("last_recalc_date"):
+        _sub(root, "StatusDate", _stamp(f["last_recalc_date"]))
+    if f.get("plan_start_date"):
+        _sub(root, "StartDate", _stamp(f["plan_start_date"]))
+    # A working day's length in minutes: the default calendar's Monday (the day a week most often starts working).
+    day = 0
+    if default:
+        for p in default.weekdays.get("2", []):
+            end = 1440 if p["finish"] == "00:00" else int(p["finish"][:2]) * 60 + int(p["finish"][3:])
+            day += end - (int(p["start"][:2]) * 60 + int(p["start"][3:]))
+    _sub(root, "MinutesPerDay", day or 480)
+    _sub(root, "MinutesPerWeek", (day or 480) * 5)
+    cals = _sub(root, "Calendars")
+    for c in doc.calendars:
+        el = _sub(cals, "Calendar")
+        _sub(el, "UID", uid_of_cal[c.id])
+        _sub(el, "Name", c.name or f"Calendar {uid_of_cal[c.id]}")
+        _sub(el, "IsBaseCalendar", 1)
+        days = _sub(el, "WeekDays")
+        for d in range(1, 8):
+            periods = c.weekdays.get(str(d), [])
+            wd = _sub(days, "WeekDay")
+            _sub(wd, "DayType", d)
+            _sub(wd, "DayWorking", 1 if periods else 0)
+            if periods:
+                _times(wd, periods)
+        for e in c.exceptions:
+            wd = _sub(days, "WeekDay")
+            _sub(wd, "DayType", 0)
+            _sub(wd, "DayWorking", 1 if e["periods"] else 0)
+            tp = _sub(wd, "TimePeriod")
+            _sub(tp, "FromDate", e["date"] + "T00:00:00")
+            _sub(tp, "ToDate", e["date"] + "T23:59:00")
+            if e["periods"]:
+                _times(wd, e["periods"])
+
+    tasks = _sub(root, "Tasks")
+    uid = 0
+    wbs_uid: dict = {}
+    children: dict = {}
+    for w in doc.wbs:
+        children.setdefault(w.parent, []).append(w)
+    by_wbs: dict = {}
+    for a in doc.activities:
+        by_wbs.setdefault(a.wbs, []).append(a)
+    act_uid: dict = {}
+    mapped_mandatory = []
+
+    def task_el(name, level, outline_number, summary):
+        nonlocal uid
+        uid += 1
+        t = _sub(tasks, "Task")
+        _sub(t, "UID", uid)
+        _sub(t, "ID", uid)
+        _sub(t, "Name", name)
+        _sub(t, "OutlineLevel", level)
+        _sub(t, "OutlineNumber", outline_number)
+        _sub(t, "Summary", 1 if summary else 0)
+        return t, uid
+
+    root_task, _ = task_el(doc.project.name or "Project", 0, "0", True)    # Project's own task 0
+
+    def walk(parent, level, prefix):
+        for i, w in enumerate(children.get(parent, []), start=1):
+            number = f"{prefix}{i}"
+            t, u = task_el(w.name or w.code, level, number, True)
+            wbs_uid[w.id] = u
+            _sub(t, "WBS", number)
+            leaf = 0
+            for a in by_wbs.get(w.id, []):
+                leaf += 1
+                _activity(a, level + 1, f"{number}.{leaf}")
+            walk(w.id, level + 1, number + ".")
+
+    def _activity(a, level, number):
+        t, u = task_el(f"{a.code} {a.name}".strip() if a.name else a.code, level, number, False)
+        act_uid[a.id] = u
+        row = a.fields
+        status = row.get("status_code", "")
+        remain = float(row.get("remain_drtn_hr_cnt") or 0)
+        target = float(row.get("target_drtn_hr_cnt") or remain)
+        _sub(t, "WBS", number)
+        if a.calendar in uid_of_cal and (default is None or a.calendar != default.id):
+            _sub(t, "CalendarUID", uid_of_cal[a.calendar])
+        _sub(t, "Duration", _iso(target))
+        _sub(t, "Milestone", 1 if row.get("task_type") in ("TT_Mile", "TT_FinMile") else 0)
+        ct, cd = row.get("cstr_type", ""), row.get("cstr_date", "")
+        if ct in CONSTRAINT:
+            _sub(t, "ConstraintType", CONSTRAINT[ct])
+            if cd:
+                _sub(t, "ConstraintDate", _stamp(cd))
+            if ct in ("CS_MANDSTART", "CS_MANDFIN"):
+                mapped_mandatory.append(a.code)
+        if row.get("act_start_date"):
+            _sub(t, "ActualStart", _stamp(row["act_start_date"]))
+        if row.get("act_end_date"):
+            _sub(t, "ActualFinish", _stamp(row["act_end_date"]))
+        if status == "TK_Complete":
+            _sub(t, "PercentComplete", 100)
+        elif status == "TK_Active" and target > 0:
+            _sub(t, "PercentComplete", round((1 - remain / target) * 100))
+        return t
+
+    walk(None, 1, "")
+    for a in by_wbs.get(None, []):       # activities under no WBS element
+        _activity(a, 1, str(uid + 1))
+    task_of = {}
+    for t in tasks.findall(f"{{{NS}}}Task"):
+        task_of[t.findtext(f"{{{NS}}}UID")] = t
+    external = 0
+    for r in doc.relationships:
+        if r.pred not in act_uid or r.succ not in act_uid:
+            external += 1
+            continue
+        link = _sub(task_of[str(act_uid[r.succ])], "PredecessorLink")
+        _sub(link, "PredecessorUID", act_uid[r.pred])
+        _sub(link, "Type", LINK_TYPE.get(r.type, 1))
+        _sub(link, "LinkLag", round(r.lag_hrs * 60 * 10))
+        _sub(link, "LagFormat", 5)
+    ET.indent(root)
+    xml = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n' + ET.tostring(root, encoding="unicode") + "\n"
+
+    loss.dropped_tables.update(doc.dropped)
+    loss.notes.append("no dates are written for the tasks: Microsoft Project calculates them when it opens the file, under its own "
+                      "rules, and they can differ from the dates XERlock's engine calculates for the same logic; this file has "
+                      "not been opened in Microsoft Project by openCPM's tests")
+    loss.notes.append("percent complete is derived from the remaining and original durations; resources, costs, codes and baselines "
+                      "are not written")
+    if mapped_mandatory:
+        loss.notes.append(f"{len(mapped_mandatory)} mandatory constraint(s) are written as Must Start On / Must Finish On, "
+                          f"the nearest MSPDI has ({', '.join(mapped_mandatory[:5])}{'…' if len(mapped_mandatory) > 5 else ''})")
+    if external:
+        loss.notes.append(f"{external} relationship(s) to an activity outside this project are not written")
+    if any(a.fields.get("task_type") not in ("TT_Task", "TT_Mile", "TT_FinMile", "", None) for a in doc.activities):
+        loss.notes.append("activity types other than task and milestone (level of effort, WBS summary, resource dependent) "
+                          "are written as ordinary tasks")
+    if any(date.fromisoformat(e["date"]) for c in doc.calendars for e in c.exceptions):
+        loss.notes.append("calendar exceptions are written as single days; P6 recurrence is not modelled by the document")
+    return xml, loss
