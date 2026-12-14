@@ -36,24 +36,28 @@ def from_csv(activities: str, relationships: str, data_date: str, hours_per_day:
         datetime.strptime(data_date, "%Y-%m-%d %H:%M")
     except (TypeError, ValueError):
         raise OpError("a CSV carries no data date: give one, as YYYY-MM-DD HH:MM") from None
-    if not 0 < hours_per_day <= 24:
-        raise OpError("hours per day must be above 0 and at most 24")
+    if not 0 < hours_per_day <= 12 or round(hours_per_day * 60) != hours_per_day * 60:
+        raise OpError("hours per day must be above 0 and at most 12, in whole minutes")
     try:
         tasks = csvin.read_activities(activities, hours_per_day)       # these two read and refuse as the CSV reader does
         csvin.read_relationships(relationships, tasks, hours_per_day)
     except csvin.CsvError as e:
         raise OpError(str(e)) from None
-    # A working day of N hours from 08:00, Monday to Friday, as P6 numbers days (2 = Monday).
-    hrs, day, left = hours_per_day, [], hours_per_day
-    for p in _PERIODS:
-        s = int(p["start"][:2])
-        take = min(left, int(p["finish"][:2]) - s)
-        if take > 0:
-            day.append({"start": p["start"], "finish": f"{s + int(take):02d}:00"})
-            left -= take
+    # A working day of exactly N hours: from 08:00 to a 12:00 lunch at most, then from 13:00. Monday to Friday, as P6
+    # numbers days (2 = Monday).
+    def clock(m: int) -> str:
+        return f"{m // 60:02d}:{m % 60:02d}"
+
+    total = round(hours_per_day * 60)
+    first = min(total, 240)
+    day = [{"start": "08:00", "finish": clock(480 + first)}]
+    if total > first:
+        day.append({"start": "13:00", "finish": clock(780 + total - first)})
+    hrs = hours_per_day
     cal = {"1": [], "7": [], **{str(d): day for d in range(2, 7)}}
     blob = translate.calendar_blob(cal, [])
-    rows = [dict(r) for _, r in csvin._rows(activities, "activities", ("id", "duration_days"))]
+    # csvin compares ids as whole numbers ("01" is activity 1); the rows keep that one form so the links find them.
+    rows = [{**r, "id": str(int(r["id"]))} for _, r in csvin._rows(activities, "activities", ("id", "duration_days"))]
     task_rows = []
     for r in rows:
         status = _STATUS[r.get("status", "").replace(" ", "").replace("_", "").lower()]
@@ -68,7 +72,7 @@ def from_csv(activities: str, relationships: str, data_date: str, hours_per_day:
     pred_rows = []
     for i, (_, r) in enumerate(csvin._rows(relationships, "relationships", ("pred", "succ")), start=1):
         lag = float(r["lag_days"]) * hrs if r.get("lag_days") else 0.0
-        pred_rows.append({"task_pred_id": str(i), "task_id": r["succ"], "pred_task_id": r["pred"], "proj_id": "1",
+        pred_rows.append({"task_pred_id": str(i), "task_id": str(int(r["succ"])), "pred_task_id": str(int(r["pred"])), "proj_id": "1",
                           "pred_proj_id": "1", "pred_type": csvin._TYPES[(r.get("type") or "FS").upper()],
                           "lag_hr_cnt": _g(lag)})
     tables = {

@@ -35,7 +35,13 @@ def _clock(v, what):
     return str(v)
 
 
+def _mins(t: str) -> int:
+    return int(t[:2]) * 60 + int(t[3:])
+
+
 def _periods(raw, what="the working periods"):
+    """Checked periods, sorted. P6 writes a day that runs to midnight with a finish of 00:00 (a 24-hour day is
+    00:00-00:00) and the engine reads it so; any other finish must come after its start."""
     if not isinstance(raw, list):
         raise OpError(f"{what} are a list of start and finish times")
     out = []
@@ -43,14 +49,15 @@ def _periods(raw, what="the working periods"):
         if not isinstance(p, dict):
             raise OpError(f"{what} are a list of start and finish times")
         s, f = _clock(p.get("start"), "a start"), _clock(p.get("finish"), "a finish")
-        if s >= f:
+        end = 1440 if f == "00:00" else _mins(f)
+        if end <= _mins(s):
             raise OpError(f"a period must finish after it starts ({s} to {f})")
-        out.append({"start": s, "finish": f})
-    out.sort(key=lambda p: p["start"])
-    for a, b in zip(out, out[1:]):
-        if b["start"] < a["finish"]:
+        out.append(({"start": s, "finish": f}, _mins(s), end))
+    out.sort(key=lambda x: x[1])
+    for (a, _, ae), (b, bs, _) in zip(out, out[1:]):
+        if bs < ae:
             raise OpError(f"periods overlap ({a['start']}-{a['finish']} and {b['start']}-{b['finish']})")
-    return out
+    return [x[0] for x in out]
 
 
 def _add_wbs(doc, op, new_id):

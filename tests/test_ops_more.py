@@ -337,3 +337,54 @@ def test_no_operation_half_applies_whatever_it_is_given():
             raise AssertionError(f"{op} raised {type(e).__name__}: {e}")
         else:
             doc = copy.deepcopy(doc)
+
+
+# ── Codex findings on the 0.10.0 PR, each pinned ─────────────────────────────
+
+def _day_hours(doc):
+    cal = next(c for c in doc.calendars if c.default)
+    spans = cal.weekdays["2"]
+    return sum((int(p["finish"][:2]) * 60 + int(p["finish"][3:])) - (int(p["start"][:2]) * 60 + int(p["start"][3:])) for p in spans) / 60
+
+
+@pytest.mark.parametrize("hrs", [7.5, 8, 10, 4, 2.25, 12])
+def test_the_csv_calendar_has_exactly_the_hours_the_durations_assume(hrs):
+    doc = translate_csv.from_csv("id,duration_days\n1,1\n", "pred,succ\n", DD, hours_per_day=hrs)
+    assert _day_hours(doc) == hrs
+    # One day of work from the data date (a Tuesday 08:00) ends the same day, not the next.
+    pr = doc.projection()
+    r = p6.schedule(pr.tasks, pr.links, pr.calendars, pr.default_calendar, pr.options)
+    assert r[1].es.date() == r[1].ef.date()
+
+
+@pytest.mark.parametrize("hrs", [0, -1, 13, 24, 7.333])
+def test_hours_that_cannot_be_a_working_day_are_refused(hrs):
+    with pytest.raises(OpError, match="hours per day"):
+        translate_csv.from_csv("id,duration_days\n1,1\n", "pred,succ\n", DD, hours_per_day=hrs)
+
+
+def test_an_id_written_with_a_leading_zero_is_the_same_activity_in_the_links():
+    doc = translate_csv.from_csv("id,duration_days\n01,2\n2,1\n", "pred,succ\n1,02\n", DD)
+    r = doc.relationships[0]
+    assert r.pred == doc.activities[0].id and r.succ == doc.activities[1].id
+    assert "1,2,FS,0" in translate_csv.to_csv(doc)[1]
+    ops.apply(doc, {"op": "delete_activity", "activity": doc.activities[0].id})
+    assert doc.relationships == []
+
+
+def test_a_calendar_running_to_midnight_can_be_edited_and_shared():
+    doc = fresh()
+    cal = doc.calendars[0]
+    around = [{"start": "00:00", "finish": "00:00"}]       # P6's 24-hour day
+    ops.apply(doc, {"op": "set_weekday", "calendar": cal.id, "weekday": "7", "periods": around})
+    ops.apply(doc, {"op": "set_weekday", "calendar": cal.id, "weekday": "6", "periods": [{"start": "20:00", "finish": "00:00"}]})
+    with pytest.raises(OpError, match="overlap"):
+        ops.apply(doc, {"op": "set_weekday", "calendar": cal.id, "weekday": "5",
+                        "periods": [{"start": "20:00", "finish": "00:00"}, {"start": "23:00", "finish": "23:30"}]})
+    with pytest.raises(OpError, match="finish after"):
+        ops.apply(doc, {"op": "set_weekday", "calendar": cal.id, "weekday": "4", "periods": [{"start": "09:00", "finish": "08:00"}]})
+    lib = library.publish(doc, "round-the-clock", 1)
+    other = fresh()
+    other.calendars.clear()
+    ops.apply(other, {"op": "adopt_library", "library": lib})
+    assert other.calendars[0].weekdays["7"] == around
