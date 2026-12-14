@@ -3,6 +3,18 @@
 A rule change always gets an entry here, so a program that pins a tag can read what moves when it
 upgrades.
 
+## 0.11.0
+
+The document written as MSPDI (XERlock#139, section 3). No date changes.
+
+- `opencpm.translate_mspdi.to_mspdi(doc)` writes the XML Microsoft Project opens: calendars with their exceptions, the
+  WBS as summary tasks, tasks with durations, constraints and actual dates, links with type and lag, the data date as the
+  status date. Written, not read: reading a Project file stays XERlock's reader, which is how the output is checked.
+- The `Loss` says what the file does not claim: **no calculated dates are written** (Microsoft Project calculates them
+  when it opens the file, under its own rules, and they can differ from XERlock's), nothing here has been opened in
+  Microsoft Project, mandatory constraints are written as Must Start/Finish On (the nearest MSPDI has), percent complete
+  is derived from the remaining and original durations, and what is outside the project, unrepresentable or dropped.
+
 ## 0.10.0
 
 The rest of the editing and the other translators (XERlock#139, sections 2 and 3). No date changes: the engine is

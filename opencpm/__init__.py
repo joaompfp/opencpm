@@ -14,9 +14,10 @@ Primavera P6 and Microsoft Project.
     opencpm.ops_progress, ops_structure   the operations for progress, constraints, WBS and calendars
     opencpm.lineage, library   compare two states by identity; shared calendars adopted by id and version
     opencpm.translate_csv   the document in and out of two CSV tables
+    opencpm.translate_mspdi   the document written as MSPDI, the XML Microsoft Project opens
     opencpm.csvin activities and relationships from CSV
 
 Pure Python, standard library only: it also runs in a browser under Pyodide.
 """
 
-__version__ = "0.10.0"
+__version__ = "0.11.0"
