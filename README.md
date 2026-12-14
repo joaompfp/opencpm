@@ -19,6 +19,12 @@ opencpm/
   p6.py         the P6 engine: forward and backward pass, float, constraints, progress, suspend/resume
   msp.py        the Microsoft Project engine
   xer.py        a .xer file in, the engine's dates out
+  csvin.py      activities and relationships from CSV
+  paths.py      float paths, numbered by proximity to critical
+  drag.py       theoretical CPM drag (basis carried with the number)
+  redundant.py  relationships whose removal changes no date
+  halfstep.py   finish movement between two snapshots: progress versus replanning
+  montecarlo.py criticality, sensitivity and uncertainty band per activity
 docs/RULES.md              every rule, with the setting or convention it follows
 docs/reference/            what P6 stores in a .xer, and how the engine compares with real exports
 tests/                     one rule per test, on the smallest network that shows it
@@ -50,7 +56,7 @@ with `Task`, `Link` and `Options` from the same module.
 ## Install
 
 ```
-pip install https://github.com/joaompfp/opencpm/archive/refs/tags/v0.3.0.tar.gz
+pip install https://github.com/joaompfp/opencpm/archive/refs/tags/v0.4.0.tar.gz
 ```
 
 No dependencies, so under Pyodide the five modules can also be written into the file system

@@ -3,6 +3,21 @@
 A rule change always gets an entry here, so a program that pins a tag can read what moves when it
 upgrades.
 
+## 0.4.0
+
+Phase 1 of the roadmap (#2). New modules, no change to any date the engine computes.
+
+- `paths`: multiple float paths, numbered by proximity to critical, with their driving links.
+- `drag`: theoretical CPM drag, optionally to a declared crashed duration; every result carries its basis
+  (no resources, not a realisable saving).
+- `redundant`: relationships whose removal changes no date.
+- `p6.schedule_logged` and `core.ScheduleLog`: the options in effect, refusal, warnings and the rules applied,
+  as data.
+- `halfstep`: split of finish movement between two snapshots into progress and replanning.
+- `montecarlo`: criticality index, sensitivity and uncertainty band per activity.
+- `csvin`: activities and relationships from CSV.
+- Not yet: the P6 XML reader (XERlock's `pmxml.py` still lives there), SDEF.
+
 ## 0.3.0
 
 - The library is now the canonical engine: XERlock deletes its own copies of `p6`, `msp`, `core` and
