@@ -19,6 +19,7 @@ opencpm/
   p6.py         the P6 engine: forward and backward pass, float, constraints, progress, suspend/resume
   msp.py        the Microsoft Project engine
   xer.py        a .xer file in, the engine's dates out
+  pmxml.py      Primavera P6 XML as the tables a .xer has, and its recalculation
   csvin.py      activities and relationships from CSV
   paths.py      float paths, numbered by proximity to critical
   drag.py       theoretical CPM drag (basis carried with the number)
@@ -56,7 +57,7 @@ with `Task`, `Link` and `Options` from the same module.
 ## Install
 
 ```
-pip install https://github.com/joaompfp/opencpm/archive/refs/tags/v0.5.0.tar.gz
+pip install https://github.com/joaompfp/opencpm/archive/refs/tags/v0.6.0.tar.gz
 ```
 
 No dependencies, so under Pyodide the five modules can also be written into the file system

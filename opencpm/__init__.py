@@ -8,9 +8,10 @@ Primavera P6 and Microsoft Project.
     opencpm.worktime  working-time arithmetic on a calendar
     opencpm.xer   a .xer file in, the engine's dates out
     opencpm.paths, drag, redundant, halfstep, montecarlo   analyses on a computed schedule
+    opencpm.pmxml Primavera P6 XML as the tables a .xer has
     opencpm.csvin activities and relationships from CSV
 
 Pure Python, standard library only: it also runs in a browser under Pyodide.
 """
 
-__version__ = "0.5.0"
+__version__ = "0.6.0"
