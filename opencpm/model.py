@@ -23,6 +23,7 @@ from typing import Callable, Optional
 
 from opencpm import p6 as cpm
 from opencpm import xer
+from opencpm.worktime import WorkCalendar
 
 SCHEMA_VERSION = 1
 
@@ -57,6 +58,9 @@ class Wbs(Obj):
 @dataclass
 class Calendar(Obj):
     name: str = ""
+    weekdays: dict = field(default_factory=dict)      # P6 weekday "1".."7" -> [{"start","finish"}]
+    exceptions: list = field(default_factory=list)    # [{"date", "periods"}]
+    default: bool = False
 
 
 @dataclass
@@ -103,7 +107,8 @@ class Projection:
 
     @staticmethod
     def of(doc: Document) -> "Projection":
-        cals, default = xer.calendars_of({"CALENDAR": [c.fields for c in doc.calendars]})
+        cals = {c.source.key: WorkCalendar(c.weekdays, c.exceptions) for c in doc.calendars}
+        default = next((cals[c.source.key] for c in doc.calendars if c.default), None)
         # One mapping from rows to engine input (xer.engine_input): the document hands it
         # the rows it kept, so a second copy cannot drift from it.
         tasks, links, opts = xer.engine_input([a.fields for a in doc.activities],
@@ -118,9 +123,12 @@ class Projection:
 
 
 def from_tables(tables: dict, project_id: Optional[str] = None,
-                new_id: Callable[[], str] = lambda: str(uuid.uuid4()), fmt: str = "xer") -> Document:
+                new_id: Callable[[], str] = lambda: str(uuid.uuid4()), fmt: str = "xer",
+                patterns: Optional[list] = None) -> Document:
     """The document for one project of a file's tables (the project with the most activities
-    when none is named). `new_id` mints the UUIDs; tests pass a counter."""
+    when none is named). `new_id` mints the UUIDs; tests pass a counter. A .xer keeps its
+    calendar patterns in CALENDAR.clndr_data; P6 XML keeps them apart, and its reader's
+    `PmxmlTables.calendars` goes in as `patterns`."""
     project = xer.pick_project(tables, project_id)
     pid = project["proj_id"]
 
@@ -130,8 +138,15 @@ def from_tables(tables: dict, project_id: Optional[str] = None,
     doc = Document(Project(new_id(), src("PROJECT", pid), project, project.get("proj_short_name", "")),
                    settings=next((r for r in tables.get("SCHEDOPTIONS", []) if r.get("proj_id") == pid), {}))
     cal_of = {}
+    given = {c["clndr_id"]: c for c in patterns or []}
     for r in tables.get("CALENDAR", []):
-        cal = Calendar(new_id(), src("CALENDAR", r.get("clndr_id", "")), r, r.get("clndr_name", ""))
+        key = r.get("clndr_id", "")
+        if key in given:
+            weekdays, exceptions, default = given[key]["weekdays"], given[key]["exceptions"], bool(given[key]["default_flag"])
+        else:
+            weekdays, exceptions = xer.parse_calendar_data(r.get("clndr_data", ""))
+            default = r.get("default_flag") == "Y"
+        cal = Calendar(new_id(), src("CALENDAR", key), r, r.get("clndr_name", ""), weekdays, exceptions, default)
         doc.calendars.append(cal)
         cal_of[r.get("clndr_id", "")] = cal.id
     wbs_of = {}

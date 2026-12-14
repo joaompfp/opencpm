@@ -5,7 +5,7 @@ from pathlib import Path
 
 import pytest
 
-from opencpm import model, p6, xer
+from opencpm import model, p6, pmxml, xer
 
 SAMPLES = Path(__file__).resolve().parent.parent / "samples"
 
@@ -76,3 +76,14 @@ def test_the_engine_gives_the_same_answer_from_the_document(name):
 def test_an_unknown_project_is_refused():
     with pytest.raises(ValueError):
         model.from_tables(tables_of("sample-schedule.xer"), project_id="no-such-project")
+
+
+def test_p6_xml_calendars_survive_into_the_document():
+    """P6 XML has no clndr_data: its patterns come from the reader, and a document built
+    without them would make every calendar non-working."""
+    from tests.test_pmxml import XML
+    read = pmxml.read_tables(XML)
+    proj = model.from_tables(read.tables, fmt="pmxml", patterns=read.calendars).projection()
+    dates = p6.schedule(proj.tasks, proj.links, proj.calendars, proj.default_calendar, proj.options)
+    assert dates == pmxml.recalculate(XML).dates
+    assert str(dates[101].es) == "2026-03-04 08:00:00"
