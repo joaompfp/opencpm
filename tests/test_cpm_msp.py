@@ -2,7 +2,7 @@
 
 Every expected value is a hand calculation on the calendar at the top: an 8-hour,
 five-day week, 08:00-16:00. Monday 2026-03-02 08:00 is the project start unless a test
-says otherwise. Project is the reference for every rule; SPEC-MSPROJECT.md §7.4 names
+says otherwise. Project is the reference for every rule; docs/RULES.md names
 the source of each (MPXJ's MicrosoftScheduler at v16.10.0 and Microsoft's field pages).
 """
 
