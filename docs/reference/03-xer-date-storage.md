@@ -2,17 +2,17 @@
 
 **Status:** Reference — openCPM parity research
 **Date:** 2026-08-19
-**Evidence base:** LIS10-Draft 19 (exported 2026-08-12, 483 tasks) and LIS10-Draft 21 (exported 2026-08-14, 487 tasks), both P6 15.2 EPPM exports; plus LIS10-Draft 14, "LIS1 - Data Center Full program" (Draft 12), "260525_Scenario A" (Draft 8), sample XERs and PyP6XER/xerparser parser sources. All date values below were read directly from the raw `%R` rows of the XER files (TSV, `latin-1`), column positions per the `%F` header.
+**Evidence base:** Draft 19 (exported 2026-08-12, 483 tasks) and Draft 21 (exported 2026-08-14, 487 tasks), both P6 15.2 EPPM exports; plus Draft 14, "the full-programme file" (Draft 12), "260525_Scenario A" (Draft 8), sample XERs and PyP6XER/xerparser parser sources. All date values below were read directly from the raw `%R` rows of the XER files (TSV, `latin-1`), column positions per the `%F` header.
 
-> **File-location note:** this document lives at `opencpm/docs/reference/03-xer-date-storage.md` (the repo root is `/home/joao/projects/opencpm`). The XER evidence files used are under `/home/joao/.playwright-mcp/uploads/` and `/home/joao/projects/LIS10/planning/`.
+> **File-location note:** this document lives at `opencpm/docs/reference/03-xer-date-storage.md` (the repo root is (a local path)). The XER evidence files used are under (a local path) and (a local path).
 
-**Bottom line:** a P6 XER stores the last *calculated* schedule results as plain columns on each `TASK` row — it is a snapshot of the database at export time, not a recomputation. Export does **not** recalculate. Therefore (a) early/late dates and float can be a mix of stamps from *different* schedule runs, (b) completed activities carry early dates that are a data-date stamp rather than their actuals, and (c) late dates can legitimately sit *before* early dates (negative float) when the project finish is constrained. Free float **is** stored (`free_float_hr_cnt`). Milestones export `LS == LF` exactly. All of these are observed in the LIS10 files and corroborated by Oracle P6 help and community sources below.
+**Bottom line:** a P6 XER stores the last *calculated* schedule results as plain columns on each `TASK` row — it is a snapshot of the database at export time, not a recomputation. Export does **not** recalculate. Therefore (a) early/late dates and float can be a mix of stamps from *different* schedule runs, (b) completed activities carry early dates that are a data-date stamp rather than their actuals, and (c) late dates can legitimately sit *before* early dates (negative float) when the project finish is constrained. Free float **is** stored (`free_float_hr_cnt`). Milestones export `LS == LF` exactly. All of these are observed in the the reference project files and corroborated by Oracle P6 help and community sources below.
 
 ---
 
 ## 1. The TASK table: what P6 writes for computed dates
 
-Every exported XER has one `TASK` row per activity. The `%F` header of LIS10-Draft 21 (61 columns) is, verbatim:
+Every exported XER has one `TASK` row per activity. The `%F` header of Draft 21 (61 columns) is, verbatim:
 
 ```
 task_id proj_id wbs_id clndr_id phys_complete_pct rev_fdbk_flag est_wt lock_plan_flag
@@ -33,7 +33,7 @@ The same 61-column layout appears in every P6 15.2 export examined (Draft 8/12/1
 
 ### 1.1 Field semantics, by activity status
 
-All values below are from raw LIS10-Draft 21 rows; `''` = empty string in the file.
+All values below are from raw Draft 21 rows; `''` = empty string in the file.
 
 | XER field | Not Started (TK_NotStart) | Active (TK_Active) | Completed (TK_Complete) |
 |---|---|---|---|
@@ -66,7 +66,7 @@ The float values are hour-precision and fractional: D21 stores `-0.6`, `0.6`, `7
 
 ## 2. Completed activities: ES/EF are a data-date stamp, not the actuals
 
-**Observation (LIS10-Draft 19 and 21, both exported from the same database):** all 65 `TK_Complete` rows have `early_start_date == early_end_date`, and 42 of 65 are stamped exactly `2026-08-09 23:59` — which is `PROJECT.last_recalc_date` of both files. The actual work spans are entirely different:
+**Observation (Draft 19 and 21, both exported from the same database):** all 65 `TK_Complete` rows have `early_start_date == early_end_date`, and 42 of 65 are stamped exactly `2026-08-09 23:59` — which is `PROJECT.last_recalc_date` of both files. The actual work spans are entirely different:
 
 | task_code | stored ES/EF | act_start | act_end | target_drtn |
 |---|---|---|---|---|
@@ -91,7 +91,7 @@ The other 23 completed rows carry *other* stamps — `2026-08-12 16:00` (17 rows
 
 The XER has **no single "data date" column**. The relevant `PROJECT` row fields (Oracle XER data map: [P6 EPPM XER Import/Export Data Map Guide — PROJECT](https://docs.oracle.com/cd/F51303_01/English/Mapping_and_Schema/xer_import_export_data_map_project/97885.htm)):
 
-| Field | Oracle name | LIS10-Draft 21 value | Meaning |
+| Field | Oracle name | Draft 21 value | Meaning |
 |---|---|---|---|
 | `last_recalc_date` | Last Recalc Date (P6 EPPM) | `2026-08-09 23:59` | data-date stamp of the last recalc run that produced the stored early/late dates |
 | `last_schedule_date` | Last Scheduled Date (P6 EPPM only) | `2026-08-14 15:09` | when the current schedule was last *calculated* |
@@ -101,7 +101,7 @@ The XER has **no single "data date" column**. The relevant `PROJECT` row fields 
 | `apply_actuals_date` | Last Apply Actuals Date | `''` | — |
 | header row (`ERMHDR`) | — | `ERMHDR 15.2 2026-08-14 Project ADMIN tpous ...` | P6 version, **export** date, export user |
 
-The first line of the file (`ERMHDR`) carries the *export* date; `last_recalc_date`/`last_schedule_date` carry schedule-run dates. In both LIS10 files: `last_recalc_date = 2026-08-09 23:59`, `last_schedule_date = 2026-08-12 15:09` (D19) / `2026-08-14 15:09` (D21).
+The first line of the file (`ERMHDR`) carries the *export* date; `last_recalc_date`/`last_schedule_date` carry schedule-run dates. In both the reference project files: `last_recalc_date = 2026-08-09 23:59`, `last_schedule_date = 2026-08-12 15:09` (D19) / `2026-08-14 15:09` (D21).
 
 **Format conventions:**
 - All XER datetimes are strings `YYYY-MM-DD HH:MM` (no seconds, no timezone) — both parser libraries parse `'%Y-%m-%d %H:%M'` ([PyP6Xer task.py](https://github.com/HassanEmam/PyP6Xer/blob/master/xerparser/model/classes/task.py); jjCode01 `date_format` in [validators.py](https://github.com/jjCode01/xerparser/blob/master/xerparser/src/validators.py)).
@@ -115,7 +115,7 @@ The first line of the file (`ERMHDR`) carries the *export* date; `last_recalc_da
 
 ## 4. Zero-duration activities: milestones and zero-duration tasks
 
-**Milestones (TT_Mile / TT_FinMile) export `late_start_date == late_end_date` exactly.** In LIS10-Draft 21: 60/60 milestones have LS=LF. In the Draft 12 file ("LIS1 - Data Center Full program.xer"): 72/72; Draft 14: 70/70; Scenario A: 23/23. Their early dates are also equal (ES=EF), as expected for zero duration. Example (Draft 12): `A1002 Start Early works: ES=EF=2026-06-11 08:00, LS=LF=2026-06-19 08:00, TF=48`.
+**Milestones (TT_Mile / TT_FinMile) export `late_start_date == late_end_date` exactly.** In Draft 21: 60/60 milestones have LS=LF. In the Draft 12 file ("the full-programme file.xer"): 72/72; Draft 14: 70/70; Scenario A: 23/23. Their early dates are also equal (ES=EF), as expected for zero duration. Example (Draft 12): `A1002 Start Early works: ES=EF=2026-06-11 08:00, LS=LF=2026-06-19 08:00, TF=48`.
 
 **Zero-duration non-milestone tasks** (TT_Task with `target_drtn_hr_cnt=0`) also export LS=LF (0 exceptions in Draft 12/14/21's handful of such rows; the D21 set has 57 zero-duration not-started rows, all with LS=LF). This matches the engine rule in the openCPM semantics catalog: "Zero-duration: LS == LF exactly (no snap-back to previous window)" — the backward pass must be *identity* for zero duration, or every late date shifts by a day.
 
@@ -129,7 +129,7 @@ The first line of the file (`ERMHDR`) carries the *export* date; `last_recalc_da
 
 ## 5. Free float: yes, it is stored
 
-`free_float_hr_cnt` is a real TASK column (col 17 in the 61-column layout) and it is **populated** in every real P6 export examined (11 files). Distribution in LIS10-Draft 21 (487 rows):
+`free_float_hr_cnt` is a real TASK column (col 17 in the 61-column layout) and it is **populated** in every real P6 export examined (11 files). Distribution in Draft 21 (487 rows):
 
 - `''` (empty): 65 rows — exactly the completed activities (same rule as total float: no float once complete)
 - `0`: 292 rows
@@ -157,13 +157,13 @@ Semantics (PyP6Xer docstring): "The amount of time the activity can be delayed b
 - **Late dates (and TF, and even ES/EF of completed rows) are only as fresh as the last Schedule run** that wrote them. If a planner edits logic/durations and exports *without* rescheduling, the file mixes pre-edit early dates with post-edit actuals, or vice-versa. The data-date floor for ES is *not* re-applied at export.
 - **`TF == calendar_hours(LS − ES)` is the correct internal-consistency test for a single run**, and it fails on mixed-stamp rows. On D21, wall-clock checks falsely flagged ~70% of rows; even calendar-hour checks flag rows whose LS/ES come from different runs (previous openCPM analysis: 299/422 rows failed calendar-hour reconciliation on D21, and the terminal milestone was self-contradictory — see the semantics catalog). Draft 19 is the clean parity reference.
 - **LS < ES with TF = 0 (or slightly negative) is legitimate P6**, not corruption, when the project finish is constrained: "when the project end date is constrained, activities that are behind schedule flip the script... the late dates are earlier than the early dates... The late dates, being constrained by the last activity, are indicative of how to get back 'on' schedule" ([Primavera Scheduling, "When P6 Late Dates are Early"](https://primaverascheduling.com/when-p6-late-dates-are-early)). D21 has 34 non-completed rows with LS < ES (e.g. `A1070 ES=2027-01-15 08:00 LS=2027-01-14 16:00 TF=0`; `A8000 ES=2027-01-15 08:00 LS=2027-01-14 16:00 TF=-1`), all on the constrained finish chain — consistent with this behavior, *not* with stale late dates. Draft 12/14/Scenario A (no finish constraint in play) have **zero** LS<ES rows.
-- **TF values in the file do not need to equal LS−ES to the minute even in a single run:** P6 computes float with sub-hour calendar arithmetic (fractional values like `-0.6`), and with `sched_float_type=FT_FF` (both LIS10 files) float is finish-float, computed from LF−EF — comparing against LS−ES in calendar hours is only approximately equivalent (a full-day-identity subtlety for zero-duration rows). Always compare TF against both (LS−ES) and (LF−EF), in calendar hours, with a tolerance.
+- **TF values in the file do not need to equal LS−ES to the minute even in a single run:** P6 computes float with sub-hour calendar arithmetic (fractional values like `-0.6`), and with `sched_float_type=FT_FF` (both the reference project files) float is finish-float, computed from LF−EF — comparing against LS−ES in calendar hours is only approximately equivalent (a full-day-identity subtlety for zero-duration rows). Always compare TF against both (LS−ES) and (LF−EF), in calendar hours, with a tolerance.
 
 ---
 
 ## 7. Known quirks — quick list
 
-1. **Completed activities: `early_start_date`/`early_end_date` are not actuals.** They carry the data-date stamp of the last recalc (42/65 rows in both LIS10 drafts: `2026-08-09 23:59` = `last_recalc_date`) or an intermediate run's stamp. Use `act_start_date`/`act_end_date` for completed rows (Oracle help; datamonkeysite; both parsers' start/finish precedence). ES=EF on all 65 completed rows.
+1. **Completed activities: `early_start_date`/`early_end_date` are not actuals.** They carry the data-date stamp of the last recalc (42/65 rows in both the reference project drafts: `2026-08-09 23:59` = `last_recalc_date`) or an intermediate run's stamp. Use `act_start_date`/`act_end_date` for completed rows (Oracle help; datamonkeysite; both parsers' start/finish precedence). ES=EF on all 65 completed rows.
 2. **Completed activities: `total_float_hr_cnt` and `free_float_hr_cnt` are empty** (`''`), not 0. Filter `None` before float math (PyP6XER: completed tasks have `total_float_hr_cnt = None`).
 3. **Export never recalculates.** The XER is a database snapshot; early/late dates can mix stamps from different Schedule runs. `last_recalc_date` (data date of last recalc), `last_schedule_date` (last Schedule click), and the ERMHDR line (export date) are three different clocks. Check `last_schedule_date` freshness before trusting late dates.
 4. **No `actual_duration` column** — derive from `act_start`/`act_end` (or `last_recalc_date` when in progress).
@@ -182,9 +182,9 @@ Semantics (PyP6Xer docstring): "The amount of time the activity can be delayed b
 ## 8. Sources
 
 **Primary evidence (raw XER rows read for this document):**
-- `/home/joao/.playwright-mcp/uploads/LIS10-Draft 19.xer` (exported 2026-08-12, P6 15.2 EPPM, 483 tasks)
-- `/home/joao/.playwright-mcp/uploads/LIS10-Draft 21.xer` (exported 2026-08-14, 487 tasks)
-- `/home/joao/projects/LIS10/planning/LIS1 - Data Center Full program.xer` (Draft 12), `/home/joao/vaults/pessoal/LIS10-Draft_14.xer`, `/home/joao/projects/CoW/LIS10/PMO/Programme/260525_Scenario A - Early Delivery Room DH117 Level 01 - Print Primavera P6.xer`, `/home/joao/.playwright-mcp/sample-schedule.xer` and `sample-baseline.xer`
+- (a local file) (exported 2026-08-12, P6 15.2 EPPM, 483 tasks)
+- (a local file) (exported 2026-08-14, 487 tasks)
+- (a local file) (Draft 12), (a local file), (a local file), (a local file) and `sample-baseline.xer`
 
 **Parser sources (cloned 2026-08-19):**
 - jjCode01/xerparser — https://github.com/jjCode01/xerparser (`xerparser/schemas/task.py`, `project.py`, `schedoptions.py`, `src/validators.py`)
