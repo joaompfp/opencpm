@@ -17,7 +17,8 @@ The rest of the native document (XERlock#139, section 2). No date changes.
   and the document never held, calendars whose text had to be generated from a working pattern (P6 XML), activities
   created here, values whose tab or line break had to become a space. Every column of the six tables survives a round
   trip, and a P6 XML file written as .xer recalculates to the same dates.
-- `Document.log` and `Document.dropped`.
+- `Document.log` and `Document.dropped` (rows of other projects of a file are counted too, as `TASK (other projects)`).
+- `set` may give a created activity the optional columns the engine reads (constraints, actual dates, expected finish).
 
 ## 0.8.0
 

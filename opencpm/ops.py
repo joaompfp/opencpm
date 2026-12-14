@@ -23,6 +23,11 @@ LINK_TYPES = ("PR_FS", "PR_SS", "PR_FF", "PR_SF")
 # What names an object in the file or ties it to the project: edited through its own operation or not at all.
 FIXED_FIELDS = {"task_id", "proj_id", "task_pred_id", "pred_task_id", "pred_proj_id", "wbs_id", "clndr_id"}
 # What the document keeps beside the row, so an edit to the row must reach it too.
+# What a row may gain with `set` though the activity was created without it: the columns the engine and the
+# progress edits read.
+OPTIONAL_FIELDS = {"act_start_date", "act_end_date", "cstr_type", "cstr_date", "cstr_type2", "cstr_date2",
+                   "expect_end_date", "suspend_date", "resume_date", "phys_complete_pct", "complete_pct_type",
+                   "restart_date", "reend_date"}
 MIRRORED = {"task_code": "code", "task_name": "name"}
 
 
@@ -72,12 +77,12 @@ def _set(doc, op, new_id):
     f = op.get("field")
     if f in FIXED_FIELDS:
         raise OpError(f"{f} is not edited with set: it ties the activity to the file")
-    if not isinstance(f, str) or f not in a.fields:
+    if not isinstance(f, str) or (f not in a.fields and f not in OPTIONAL_FIELDS):
         raise OpError(f"the activity has no field {f!r}")
     value = op.get("value")
     if not isinstance(value, str) or "\t" in value or "\n" in value:
         raise OpError("a value is text without tabs or line breaks")
-    was = a.fields[f]
+    was = a.fields.get(f)
     a.fields[f] = value
     if f in MIRRORED:
         setattr(a, MIRRORED[f], value)

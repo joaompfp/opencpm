@@ -76,3 +76,13 @@ def test_values_cannot_break_the_table_layout():
     out, loss = translate.to_xer(doc)
     assert xer.parse_tables(out)["TASK"][0]["task_name"] == "a b c"
     assert any("tab or line break" in n for n in loss.notes)
+
+
+def test_the_other_projects_of_a_file_are_declared_dropped():
+    t = xer.parse_tables(text("sample-schedule.xer"))
+    t["PROJECT"].append({**t["PROJECT"][0], "proj_id": "777"})
+    t["TASK"].append({**t["TASK"][0], "proj_id": "777", "task_id": "7777"})
+    doc = model.from_tables(t, project_id=t["PROJECT"][0]["proj_id"])
+    out, loss = translate.to_xer(doc)
+    assert loss.dropped_tables["PROJECT (other projects)"] == 1 and loss.dropped_tables["TASK (other projects)"] == 1
+    assert "7777" not in out

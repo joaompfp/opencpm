@@ -125,3 +125,14 @@ def test_the_first_setting_of_a_file_without_options_keeps_its_progress_mode_and
     from opencpm import translate
     back = translate.from_xer(translate.to_xer(doc)[0])
     assert back.settings["sched_float_type"] == "FT_TF" and back.projection().options.progress_mode == "retained"
+
+
+def test_a_new_activity_can_be_given_a_constraint_and_actual_dates():
+    doc = fresh()
+    a = ops.apply(doc, {"op": "add_activity", "code": "NEW", "duration_hrs": 8})["id"]
+    ops.apply(doc, {"op": "set", "activity": a, "field": "cstr_type", "value": "CS_MSO"})
+    ops.apply(doc, {"op": "set", "activity": a, "field": "cstr_date", "value": "2026-02-02 08:00"})
+    task = next(t for t in doc.projection().tasks if doc.projection().uuid_of[t.id] == a)
+    assert task.cstr_type == "CS_MSO" and str(task.cstr_date) == "2026-02-02 08:00:00"
+    with pytest.raises(OpError, match="no field"):
+        ops.apply(doc, {"op": "set", "activity": a, "field": "made_up", "value": "x"})
