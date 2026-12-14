@@ -109,6 +109,7 @@ def to_mspdi(doc: model.Document) -> tuple:
         by_wbs.setdefault(a.wbs, []).append(a)
     act_uid: dict = {}
     mapped_mandatory = []
+    overrun: list = []
 
     def task_el(name, level, outline_number, summary):
         nonlocal uid
@@ -124,17 +125,18 @@ def to_mspdi(doc: model.Document) -> tuple:
 
     root_task, _ = task_el(doc.project.name or "Project", 0, "0", True)    # Project's own task 0
 
-    def walk(parent, level, prefix):
-        for i, w in enumerate(children.get(parent, []), start=1):
+    def walk(parent, level, prefix, taken):
+        """The child WBS elements of `parent`, numbered after the `taken` siblings its activities already hold, so
+        an activity and a WBS element never share an outline number."""
+        for i, w in enumerate(children.get(parent, []), start=taken + 1):
             number = f"{prefix}{i}"
             t, u = task_el(w.name or w.code, level, number, True)
             wbs_uid[w.id] = u
             _sub(t, "WBS", number)
-            leaf = 0
-            for a in by_wbs.get(w.id, []):
-                leaf += 1
-                _activity(a, level + 1, f"{number}.{leaf}")
-            walk(w.id, level + 1, number + ".")
+            own = by_wbs.get(w.id, [])
+            for k, a in enumerate(own, start=1):
+                _activity(a, level + 1, f"{number}.{k}")
+            walk(w.id, level + 1, number + ".", len(own))
 
     def _activity(a, level, number):
         t, u = task_el(f"{a.code} {a.name}".strip() if a.name else a.code, level, number, False)
@@ -146,7 +148,11 @@ def to_mspdi(doc: model.Document) -> tuple:
         _sub(t, "WBS", number)
         if a.calendar in uid_of_cal and (default is None or a.calendar != default.id):
             _sub(t, "CalendarUID", uid_of_cal[a.calendar])
-        _sub(t, "Duration", _iso(target))
+        # What the document schedules is the remaining work: for work not started it is the duration; for work started,
+        # the original duration (or the remaining, when that has grown past it) with the remaining beside it.
+        total = remain if status == "TK_NotStart" else max(target, remain)
+        _sub(t, "Duration", _iso(total))
+        _sub(t, "RemainingDuration", _iso(remain))
         _sub(t, "Milestone", 1 if row.get("task_type") in ("TT_Mile", "TT_FinMile") else 0)
         ct, cd = row.get("cstr_type", ""), row.get("cstr_date", "")
         if ct in CONSTRAINT:
@@ -161,13 +167,16 @@ def to_mspdi(doc: model.Document) -> tuple:
             _sub(t, "ActualFinish", _stamp(row["act_end_date"]))
         if status == "TK_Complete":
             _sub(t, "PercentComplete", 100)
-        elif status == "TK_Active" and target > 0:
-            _sub(t, "PercentComplete", round((1 - remain / target) * 100))
+        elif status == "TK_Active" and total > 0:
+            _sub(t, "PercentComplete", min(99, max(0, int((1 - remain / total) * 100))))      # never 100 for unfinished work
+            if remain > target:
+                overrun.append(a.code)
         return t
 
-    walk(None, 1, "")
-    for a in by_wbs.get(None, []):       # activities under no WBS element
-        _activity(a, 1, str(uid + 1))
+    loose = by_wbs.get(None, [])          # activities under no WBS element come first, at the top level
+    for k, a in enumerate(loose, start=1):
+        _activity(a, 1, str(k))
+    walk(None, 1, "", len(loose))
     task_of = {}
     for t in tasks.findall(f"{{{NS}}}Task"):
         task_of[t.findtext(f"{{{NS}}}UID")] = t
@@ -193,6 +202,9 @@ def to_mspdi(doc: model.Document) -> tuple:
     if mapped_mandatory:
         loss.notes.append(f"{len(mapped_mandatory)} mandatory constraint(s) are written as Must Start On / Must Finish On, "
                           f"the nearest MSPDI has ({', '.join(mapped_mandatory[:5])}{'…' if len(mapped_mandatory) > 5 else ''})")
+    if overrun:
+        loss.notes.append(f"{len(overrun)} started activit{'y has' if len(overrun) == 1 else 'ies have'} more work remaining than its original "
+                          f"duration ({', '.join(overrun[:5])}{'…' if len(overrun) > 5 else ''}): the duration written is the remaining")
     if external:
         loss.notes.append(f"{external} relationship(s) to an activity outside this project are not written")
     if any(a.fields.get("task_type") not in ("TT_Task", "TT_Mile", "TT_FinMile", "", None) for a in doc.activities):

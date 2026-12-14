@@ -119,3 +119,40 @@ def test_a_document_with_no_wbs_and_no_calendar_still_writes():
     for a in doc.activities:
         a.calendar = None
     written(doc)
+
+
+def test_the_duration_written_is_the_work_the_document_schedules():
+    doc = fresh()
+    a = next(x for x in doc.activities if x.fields["status_code"] == "TK_NotStart")
+    ops.apply(doc, {"op": "set", "activity": a.id, "field": "remain_drtn_hr_cnt", "value": "160"})
+    root, _, _ = written(doc)
+    t = next(t for t in tasks(root) if (text(t, "Name") or "").startswith(a.code + " "))
+    assert text(t, "Duration") == "PT160H0M0S" and text(t, "RemainingDuration") == "PT160H0M0S"
+
+
+def test_started_work_keeps_remaining_beside_the_duration_and_never_goes_out_of_bounds():
+    doc = fresh()
+    a = next(x for x in doc.activities if x.fields["status_code"] == "TK_Active")
+    for target, remain, pct in (("40", "80", "0"), ("1000", "1", "99"), ("40", "10", "75")):
+        a.fields["target_drtn_hr_cnt"], a.fields["remain_drtn_hr_cnt"] = target, remain
+        root, _, loss = written(doc)
+        t = next(t for t in tasks(root) if (text(t, "Name") or "").startswith(a.code))
+        assert text(t, "PercentComplete") == pct and text(t, "RemainingDuration") == f"PT{remain}H0M0S"
+        assert (target, remain) != ("40", "80") or any("more work remaining" in n for n in loss.notes)
+
+
+def test_no_two_tasks_share_an_outline_number_even_with_activities_beside_child_wbs():
+    doc = fresh()
+    root_wbs = next(w for w in doc.wbs if w.parent is None)
+    for a in doc.activities[:3]:
+        ops.apply(doc, {"op": "move_activity", "activity": a.id, "wbs": root_wbs.id})
+    ops.apply(doc, {"op": "set", "activity": doc.activities[5].id, "field": "task_name", "value": "x"})
+    root, _, _ = written(doc)
+    numbers = [text(t, "OutlineNumber") for t in tasks(root)]
+    assert len(numbers) == len(set(numbers))
+    loose = fresh()
+    for a in loose.activities[:2]:
+        a.wbs = None
+    r2, _, _ = written(loose)
+    n2 = [text(t, "OutlineNumber") for t in tasks(r2)]
+    assert len(n2) == len(set(n2))
