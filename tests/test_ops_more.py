@@ -465,3 +465,14 @@ def test_hours_per_day_that_is_not_a_number_is_refused_not_a_crash(hrs):
 def test_a_duration_that_is_not_a_number_is_named_even_on_completed_work():
     with pytest.raises(OpError, match="not a number of days"):
         translate_csv.from_csv("id,duration_days,status\n1,FS,complete\n", "pred,succ\n", DD)
+
+
+def test_an_unpadded_data_date_is_stored_in_the_form_the_engine_reads():
+    doc = translate_csv.from_csv("id,duration_days\n1,1\n", "pred,succ\n", "2026-3-3 8:00")
+    assert doc.project.fields["last_recalc_date"] == "2026-03-03 08:00"
+    assert dates(doc)[doc.activities[0].id].es is not None
+
+
+@pytest.mark.parametrize("hrs", [8.2, 8.3, 7.1, 6.7])
+def test_whole_minute_days_are_not_refused_for_float_noise(hrs):
+    assert _day_hours(translate_csv.from_csv("id,duration_days\n1,1\n", "pred,succ\n", DD, hours_per_day=hrs)) == pytest.approx(hrs)

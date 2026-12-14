@@ -33,11 +33,11 @@ def _g(x: float) -> str:
 def from_csv(activities: str, relationships: str, data_date: str, hours_per_day: float = 8.0,
              name: str = "CSV import", new_id=None) -> model.Document:
     try:
-        datetime.strptime(data_date, "%Y-%m-%d %H:%M")
+        data_date = datetime.strptime(data_date, "%Y-%m-%d %H:%M").strftime("%Y-%m-%d %H:%M")    # the one form the engine reads
     except (TypeError, ValueError):
         raise OpError("a CSV carries no data date: give one, as YYYY-MM-DD HH:MM") from None
     if not isinstance(hours_per_day, (int, float)) or isinstance(hours_per_day, bool) \
-            or not 0 < hours_per_day <= 12 or round(hours_per_day * 60) != hours_per_day * 60:
+            or not 0 < hours_per_day <= 12 or abs(hours_per_day * 60 - round(hours_per_day * 60)) > 1e-6:
         raise OpError("hours per day must be above 0 and at most 12, in whole minutes")
     try:
         tasks = csvin.read_activities(activities, hours_per_day)       # these two read and refuse as the CSV reader does
