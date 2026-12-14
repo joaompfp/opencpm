@@ -25,6 +25,28 @@ CONSTRAINT = {"CS_ALAP": 1, "CS_MSO": 2, "CS_MEO": 3, "CS_MSOA": 4, "CS_MSOB": 5
 LINK_TYPE = {"PR_FF": 0, "PR_FS": 1, "PR_SF": 2, "PR_SS": 3}
 
 
+# MSPDI is an xsd:sequence: the children of an element must come in the schema's order. Only what is written is listed.
+ORDER = {
+    "Project": ["SaveVersion", "Name", "ScheduleFromStart", "StartDate", "CalendarUID", "MinutesPerDay", "MinutesPerWeek",
+                "StatusDate", "Calendars", "Tasks"],
+    "Calendar": ["UID", "Name", "IsBaseCalendar", "WeekDays"],
+    "WeekDay": ["DayType", "DayWorking", "TimePeriod", "WorkingTimes"],
+    "Task": ["UID", "ID", "Name", "WBS", "OutlineNumber", "OutlineLevel", "Duration", "Milestone", "Summary",
+             "ConstraintType", "CalendarUID", "ConstraintDate", "PercentComplete", "ActualStart", "ActualFinish",
+             "RemainingDuration", "PredecessorLink"],
+    "PredecessorLink": ["PredecessorUID", "Type", "LinkLag", "LagFormat"],
+}
+
+
+def _in_schema_order(el) -> None:
+    order = ORDER.get(el.tag.rsplit("}", 1)[-1])
+    for child in el:
+        _in_schema_order(child)
+    if order:
+        rank = {name: i for i, name in enumerate(order)}
+        el[:] = sorted(el, key=lambda c: rank.get(c.tag.rsplit("}", 1)[-1], len(order)))    # stable: repeats keep their order
+
+
 def _iso(hrs: float) -> str:
     minutes = round(hrs * 60)
     return f"PT{minutes // 60}H{minutes % 60}M0S"
@@ -110,6 +132,7 @@ def to_mspdi(doc: model.Document) -> tuple:
     act_uid: dict = {}
     mapped_mandatory = []
     overrun: list = []
+    second_dropped: list = []
 
     def task_el(name, level, outline_number, summary):
         nonlocal uid
@@ -155,6 +178,11 @@ def to_mspdi(doc: model.Document) -> tuple:
         _sub(t, "RemainingDuration", _iso(remain))
         _sub(t, "Milestone", 1 if row.get("task_type") in ("TT_Mile", "TT_FinMile") else 0)
         ct, cd = row.get("cstr_type", ""), row.get("cstr_date", "")
+        second = (row.get("cstr_type2", ""), row.get("cstr_date2", ""))
+        if ct not in CONSTRAINT and second[0] in CONSTRAINT:      # a secondary alone governs the schedule too
+            ct, cd, second = second[0], second[1], ("", "")
+        if second[0] in CONSTRAINT:
+            second_dropped.append(a.code)
         if ct in CONSTRAINT:
             _sub(t, "ConstraintType", CONSTRAINT[ct])
             if cd:
@@ -190,6 +218,7 @@ def to_mspdi(doc: model.Document) -> tuple:
         _sub(link, "Type", LINK_TYPE.get(r.type, 1))
         _sub(link, "LinkLag", round(r.lag_hrs * 60 * 10))
         _sub(link, "LagFormat", 5)
+    _in_schema_order(root)
     ET.indent(root)
     xml = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n' + ET.tostring(root, encoding="unicode") + "\n"
 
@@ -197,6 +226,8 @@ def to_mspdi(doc: model.Document) -> tuple:
     loss.notes.append("no dates are written for the tasks: Microsoft Project calculates them when it opens the file, under its own "
                       "rules, and they can differ from the dates XERlock's engine calculates for the same logic; this file has "
                       "not been opened in Microsoft Project by openCPM's tests")
+    loss.notes.append("elements are written in the order the published MSPDI schema gives; the file has not been validated against the "
+                      "schema document itself")
     loss.notes.append("percent complete is derived from the remaining and original durations; resources, costs, codes and baselines "
                       "are not written")
     if mapped_mandatory:
@@ -205,6 +236,9 @@ def to_mspdi(doc: model.Document) -> tuple:
     if overrun:
         loss.notes.append(f"{len(overrun)} started activit{'y has' if len(overrun) == 1 else 'ies have'} more work remaining than its original "
                           f"duration ({', '.join(overrun[:5])}{'…' if len(overrun) > 5 else ''}): the duration written is the remaining")
+    if second_dropped:
+        loss.notes.append(f"{len(second_dropped)} activit{'y has' if len(second_dropped) == 1 else 'ies have'} two constraints and MSPDI holds one: "
+                          f"the secondary is not written ({', '.join(second_dropped[:5])}{'…' if len(second_dropped) > 5 else ''})")
     if external:
         loss.notes.append(f"{external} relationship(s) to an activity outside this project are not written")
     if any(a.fields.get("task_type") not in ("TT_Task", "TT_Mile", "TT_FinMile", "", None) for a in doc.activities):

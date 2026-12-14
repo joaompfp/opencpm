@@ -156,3 +156,37 @@ def test_no_two_tasks_share_an_outline_number_even_with_activities_beside_child_
     r2, _, _ = written(loose)
     n2 = [text(t, "OutlineNumber") for t in tasks(r2)]
     assert len(n2) == len(set(n2))
+
+
+def test_every_element_written_follows_the_schema_sequence():
+    doc = fresh()
+    cal = next(c for c in doc.calendars if c.default)
+    ops.apply(doc, {"op": "add_exception", "calendar": cal.id, "date": "2026-12-25"})
+    ops.apply(doc, {"op": "add_exception", "calendar": cal.id, "date": "2026-12-26",
+                    "periods": [{"start": "08:00", "finish": "12:00"}]})
+    a = next(x for x in doc.activities if x.fields["status_code"] == "TK_Active")
+    ops.apply(doc, {"op": "set_constraint", "activity": a.id, "type": "CS_MEOB", "date": "2099-01-04 08:00"})
+    root, _, _ = written(doc)
+    checked = 0
+    for el in root.iter():
+        tag = el.tag.rsplit("}", 1)[-1]
+        if tag in translate_mspdi.ORDER:
+            names = [c.tag.rsplit("}", 1)[-1] for c in el]
+            rank = [translate_mspdi.ORDER[tag].index(n) for n in names]
+            assert rank == sorted(rank), (tag, names)
+            assert all(n in translate_mspdi.ORDER[tag] for n in names), (tag, names)   # nothing written is outside the list
+            checked += 1
+    assert checked > 50
+
+
+def test_a_secondary_constraint_alone_is_written_and_a_second_one_is_reported():
+    doc = fresh()
+    a = next(x for x in doc.activities if x.fields["status_code"] == "TK_NotStart")
+    a.fields["cstr_type"], a.fields["cstr_date"] = "", ""
+    a.fields["cstr_type2"], a.fields["cstr_date2"] = "CS_MSOA", "2027-01-04 08:00"
+    root, _, loss = written(doc)
+    t = next(t for t in tasks(root) if (text(t, "Name") or "").startswith(a.code + " "))
+    assert text(t, "ConstraintType") == "4" and text(t, "ConstraintDate") == "2027-01-04T08:00:00"
+    a.fields["cstr_type"], a.fields["cstr_date"] = "CS_MEOB", "2028-01-04 08:00"
+    root, _, loss = written(doc)
+    assert any("holds one" in n and a.code in n for n in loss.notes)
