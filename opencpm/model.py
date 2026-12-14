@@ -25,7 +25,7 @@ from opencpm import p6 as cpm
 from opencpm import xer
 from opencpm.worktime import WorkCalendar
 
-SCHEMA_VERSION = 1
+SCHEMA_VERSION = 2
 
 
 @dataclass(frozen=True)
@@ -90,6 +90,7 @@ class Document:
     schema_version: int = SCHEMA_VERSION
     log: list = field(default_factory=list)          # the operations applied since import (opencpm.ops)
     dropped: dict = field(default_factory=dict)      # table -> rows the file had that the document does not hold
+    libraries: dict = field(default_factory=dict)    # library id -> the version adopted (opencpm.library)
 
     def projection(self) -> "Projection":
         return Projection.of(self)

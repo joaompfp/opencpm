@@ -3,6 +3,27 @@
 A rule change always gets an entry here, so a program that pins a tag can read what moves when it
 upgrades.
 
+## 0.10.0
+
+The rest of the editing and the other translators (XERlock#139, sections 2 and 3). No date changes: the engine is
+untouched; what is new edits the document it is fed from.
+
+- `opencpm.ops` gains the operations an editor needs. Progress: `set_data_date`, `set_actual_start`,
+  `set_actual_finish`, `set_percent_complete`, `set_constraint`, with P6's rules (an actual date cannot lie after the
+  data date; no percent by units; a start constraint on started work is allowed and the log marks it
+  `ignored_by_p6`). Structure: `add_wbs`, `move_activity`. Calendars: `add_exception`, `remove_exception`,
+  `set_weekday`; an edited calendar's stored text is emptied and `to_xer` writes it again from the pattern, saying so.
+  Every operation is checked whole and refused by name before it changes anything (a 3000-call fuzz holds that).
+- `opencpm.lineage.diff(before, after)`: Compare by identity. What was added, removed and changed between two states
+  of one document, by UUID, so a rename is a change and not a removal plus an addition. Documents with different
+  project ids have no lineage and the comparison is refused.
+- `opencpm.library` and the `adopt_library` operation: calendars published once with an id and a version and adopted
+  by UUID. Adopting replaces a calendar's pattern, never the calendar, so what points at it keeps pointing; it never
+  deletes a calendar or moves the default, and is refused when the document already holds that version or a newer one.
+- `opencpm.translate_csv`: `from_csv` (two tables plus the data date a CSV does not carry) and `to_csv`, with a `Loss`
+  naming what two tables cannot hold.
+- Schema 2: `Document.libraries` records the library versions adopted. A schema 1 document migrates to it.
+
 ## 0.9.0
 
 The rest of the native document (XERlock#139, section 2). No date changes.

@@ -17,7 +17,11 @@ from typing import Callable
 from opencpm import model
 
 # schema version n -> function turning a version-n dict into a version-(n+1) dict
-MIGRATIONS: dict[int, Callable[[dict], dict]] = {}
+def _v1_to_v2(d: dict) -> dict:
+    return {**d, "libraries": {}}      # version 2 records the shared libraries a document adopted
+
+
+MIGRATIONS: dict[int, Callable[[dict], dict]] = {1: _v1_to_v2}
 
 
 def to_dict(doc: model.Document) -> dict:
@@ -38,6 +42,7 @@ def from_dict(d: dict) -> model.Document:
         schema_version=d["schema_version"],
         log=d["log"],
         dropped=d["dropped"],
+        libraries=d["libraries"],
     )
 
 
