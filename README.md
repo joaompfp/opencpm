@@ -56,7 +56,7 @@ with `Task`, `Link` and `Options` from the same module.
 ## Install
 
 ```
-pip install https://github.com/joaompfp/opencpm/archive/refs/tags/v0.4.0.tar.gz
+pip install https://github.com/joaompfp/opencpm/archive/refs/tags/v0.5.0.tar.gz
 ```
 
 No dependencies, so under Pyodide the five modules can also be written into the file system

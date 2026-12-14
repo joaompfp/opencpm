@@ -3,6 +3,11 @@
 A rule change always gets an entry here, so a program that pins a tag can read what moves when it
 upgrades.
 
+## 0.5.0
+
+- `redundant.logically_redundant`: finish-to-start links already forced by another chain, whatever the durations;
+  needs no dates and runs in about 2 s on 4,217 activities (the exact `redundant_links` reschedules once per link).
+
 ## 0.4.0
 
 Phase 1 of the roadmap (#2). New modules, no change to any date the engine computes.
