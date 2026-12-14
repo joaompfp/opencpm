@@ -7,9 +7,9 @@ Microsoft Project for `opencpm.msp`. Tests pin each rule on the smallest network
 
 ## Primavera P6 (`opencpm.p6`)
 
-`backend/cpm.py` is a CPM engine that reschedules the project from the file's own logic,
+`opencpm/p6.py` is a CPM engine that reschedules the project from the file's own logic,
 remaining durations, calendars, constraints, progress and scheduling options, the way P6
-does. `backend/recalc.py` feeds it the raw tables and compares the result with what P6
+does. `opencpm/xer.py` feeds it the raw tables of a `.xer` and compares the result with what P6
 stored. **P6 is the oracle**: a rule is in the engine because real exports show P6
 behaving that way, and the comparison is reported, never smoothed over. Tolerances are one
 minute on dates and 0.01 h on float, as the driving rule uses.
@@ -136,8 +136,8 @@ progress); or no data date. The reason is shown in place of the check. **Warning
 beside the result (`recalculation.warnings`) instead of declining the file. The multiple float
 path option (`enable_multiple_longest_path_calc`, or `float_path` set on activities) changes
 which paths P6 reports and never a date: dates and float are still compared and only the longest
-path is reported. A write-back (issue #102, Phase 2) will decline a file with `float_path` data,
-because it would have to carry the path numbers. A suspend date with no resume date, or a resume
+path is reported. A program that writes the recalculated dates back into a file has to decline one with
+`float_path` data, because it would have to carry the path numbers (`refusal_reason` says so). A suspend date with no resume date, or a resume
 date with no suspend date, is ignored, as P6 ignores it (Ron Winter, *The Inner Workings of P6*),
 and the warning names how many activities it concerns.
 
@@ -167,7 +167,7 @@ its start (an SS or SF link), a longer activity is expected to move nothing, so 
 would report a break that is not one; the test is about the continuity of the path, and a
 start-driven chain is valid logic (its untied finish is DCMA 01's business). Add the test
 delay, **600 working days** on that activity's calendar (a common
-DCMA practice value; the backend parameter `CPT_DELAY_DAYS` sets it); reschedule in
+DCMA practice value; the caller sets it); reschedule in
 memory. The project finish activity is the one without successors that finishes last.
 The test **passes** when its early finish moved by the full delay, measured in working
 time on the delayed activity's calendar. On failure, the activity named is the first
@@ -179,18 +179,17 @@ calendar along the path the match must be exact. All twelve development files pa
 
 ## Microsoft Project (`opencpm.msp`)
 
-`backend/cpm_msp.py` is a second CPM engine, with Microsoft Project's rules, on the same
-format-free core as the P6 one (`backend/cpm_core.py`: result and link types, ordering,
-the comparison, the Critical Path Test). `backend/recalc_msp.py` builds its input from the
-MSPDI elements, decides what must be refused, runs it and compares the result with the
+`opencpm/msp.py` is a second CPM engine, with Microsoft Project's rules, on the same
+format-free core as the P6 one (`opencpm/core.py`: result and link types, ordering,
+the comparison, the Critical Path Test). A reader builds its input from the MSPDI elements,
+decides what must be refused, runs the engine and compares the result with the
 `Start`, `Finish`, `LateStart`, `LateFinish`, `TotalSlack` and `FreeSlack` Project stored,
 task by task: dates to the minute, slack to 0.01 h of working time on the task's calendar
 (the file stores tenths of a minute). Completed tasks are compared too (their actual
 dates, slack 0); summary tasks roll up and are not. **Project is the oracle**: the engine
 is trusted on a file only when it reproduces every stored value, and a difference is a
 finding (an edit without a recalculation, or a feature the engine does not model), never
-a tolerance. The design record cites the sources by file and
-line.
+a tolerance. The sources are cited by file and line below.
 
 **Sources.** The rules were taken (rules, not code) from MPXJ 16.10.0's
 `org.mpxj.cpm.MicrosoftScheduler` and `MicrosoftSlackCalculator`, read at tag v16.10.0,
@@ -254,8 +253,7 @@ oracle file for the rule reproduces.
 
 **Local oracle files** (`examples/*.mpp`, gitignored and never committed: two of
 Microsoft's own Project templates and a third party's coursework schedule;
-`tests/test_msp_examples.py` checks them when present and skips otherwise;
-`scripts/msp_corpus.py examples` reports them): *Commercial construction project plan*
+XERlock's development repository checks them when present and skips otherwise): *Commercial construction project plan*
 (126 tasks, 176 links with lags), *Microsoft Office Project 2003 deployment* (250 tasks,
 75 summary links) and the coursework file (22 tasks, 4 in progress, a status date, a
 levelling delay) all reproduce with 0 differences and pass the Critical Path Test
@@ -263,7 +261,7 @@ exactly. The coursework file is the first oracle with both progress and a status
 its started tasks keep their actual start and full duration, with `Stop`/`Resume` at
 the status date and no working time between, exactly as the progress rule above says.
 
-**What the oracle proved.** `scripts/msp_oracle_coverage.py` (stage 1 of phase 3) found
+**What the oracle proved.** The coverage analysis in XERlock's development repository found
 the corpus a thin oracle: 54 of its 749 Project files carry any relationship, and after
 the refusals **33 files, 397 tasks and 237 links** are in scope (135 FS, 24 SS, 24 FF, 24
 SF; 126 lagged links in days and weeks, 6 of them leads; 129 SNET and 3 MFO constraints; 8
@@ -282,4 +280,4 @@ two days before the project finish, and a cost-resource timephased file whose ta
 at a period's end), and refuses 185 with a reason (five files once refused for a task
 levelling delay now match). What the corpus **cannot** prove is the
 uncovered list above, progress beyond three tasks per file, and any file with both
-progress and a status date. `scripts/msp_corpus.py` prints the per-file result.
+progress and a status date. The per-file result is kept with the corpus, not in this library.

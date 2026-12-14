@@ -7,6 +7,11 @@ prototype in 2026 and was replaced in December 2026 by the engine that
 better. Because it has no dependencies it also runs in a browser under Pyodide, which is how
 XERlock uses it.
 
+**This repository is the canonical engine.** [XERlock](https://github.com/joaompfp/xerlock) consumes it,
+pinned to a release tag, in both places it runs (its Python backend and, under Pyodide, the browser). A rule
+change is made here, with a test and an entry in `CHANGELOG.md`, and XERlock moves its pin; nothing is
+copied between the two by hand.
+
 ```
 opencpm/
   worktime.py   working-time arithmetic on calendars (hours, never clock time)
@@ -41,6 +46,15 @@ with `Task`, `Link` and `Options` from the same module.
   activities (docs/reference/04). Whether the rest is the engine or a stale file is not settled
   without an F9 in P6.
 - Every rule is labelled as verified against P6/Project output or not (docs/RULES.md).
+
+## Install
+
+```
+pip install https://github.com/joaompfp/opencpm/archive/refs/tags/v0.3.0.tar.gz
+```
+
+No dependencies, so under Pyodide the five modules can also be written into the file system
+and imported as they are. Pin a tag; `CHANGELOG.md` says what changed in each.
 
 ## Test
 

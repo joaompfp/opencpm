@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "opencpm"
-version = "0.2.0"
+version = "0.3.0"
 description = "Calendar-aware critical path method engine with Primavera P6 and Microsoft Project scheduling rules"
 readme = "README.md"
 requires-python = ">=3.10"
@@ -13,6 +13,9 @@ dependencies = []
 
 [tool.setuptools]
 packages = ["opencpm"]
+
+[tool.setuptools.package-data]
+opencpm = ["py.typed"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
