@@ -1,8 +1,8 @@
-# Parity fixtures — real P6 XER exports
+# Samples — real P6 XER exports
 
 Genuine Primavera P6 exports (verified via `ERMHDR`), collected as test subjects for
 the CPM engine. Every file carries **P6's own computed ES/EF/LS/LF/TF**, which is what
-makes them usable as a parity oracle: run the solver, diff against the dates P6 already
+makes them usable as a parity oracle: run the engine, diff against the dates P6 already
 wrote into the file.
 
 Ordered as a difficulty ladder — if an early one fails, the later ones will too, so fix
@@ -26,10 +26,10 @@ This file contains **4 projects**, and the one with the activities is **not the 
 | `CR` | 19 |
 | `HBTF-2` | **4217** |
 
-`xer_adapter.load_xer()` selects the project owning the most TASK rows, so
-this file loads the right project (HBTF-2) automatically. Parity (Aug 2026):
-LS 99.5%, LF 96.5%, ES 54.1% (ES residue = FF-lag arithmetic + 12/20
-CS_ALAP rows). Untracked — 3.8MB third-party data; re-fetch with:
+`opencpm.xer.recalculate()` picks the project owning the most TASK rows, so
+this file loads the right project (HBTF-2) automatically. Agreement with P6's stored dates
+(Dec 2026): all but 106 of 4,217 activities, almost all late dates of the 20 `CS_ALAP`
+activities. Untracked — 3.8MB third-party data; re-fetch with:
 
 ```bash
 curl -sL "https://raw.githubusercontent.com/soulmajor1/Primavera-P6-Xer-Viewer/HEAD/XER%20Files/Hotel%20Project.xer" \
@@ -83,5 +83,5 @@ Current parity (Aug 19 2026, after the backward-pass anchor fix):
 | 03-all-rel-types-10h-cal | 100% | 98.0% | 93.4% | 94.9% | 94.9% |
 | 04-scale-4217-alap | 54.1% | 54.1% | 99.5% | 96.6% | 54.2% |
 
-LIS10 (real DLR files): Draft 19 ES 88.5% / LS 99.0% / LF 98.8%; Draft 21
+the reference project (real DLR files): Draft 19 ES 88.5% / LS 99.0% / LF 98.8%; Draft 21
 ES 88.4% / LS 96.7% / LF 97.4%.

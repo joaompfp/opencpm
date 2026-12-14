@@ -2,7 +2,7 @@
 
 **Status:** Reference — openCPM parity research
 **Date:** 2026-08-19
-**Primary sources:** Oracle P6 help "Working with Activity Constraints" (https://docs.oracle.com/cd/G48897_01/p6help/nl/6673.htm, last published 2026-04-23), Oracle SCHEDOPTIONS XER data map (https://docs.oracle.com/cd/F88966_01/English/Mapping_and_Schema/xer_import_export_data_map_project/97903.htm), verified against real P6 15.2 EPPM exports (LIS10 Draft 19/21) per 03-xer-date-storage.md.
+**Primary sources:** Oracle P6 help "Working with Activity Constraints" (https://docs.oracle.com/cd/G48897_01/p6help/nl/6673.htm, last published 2026-04-23), Oracle SCHEDOPTIONS XER data map (https://docs.oracle.com/cd/F88966_01/English/Mapping_and_Schema/xer_import_export_data_map_project/97903.htm), verified against real P6 15.2 EPPM exports (Draft 19/21) per 03-xer-date-storage.md.
 
 ---
 
@@ -43,9 +43,9 @@ The SCHEDOPTIONS table maps to P6 EPPM Schedule Options. Oracle's data map lists
 | Field | Values seen | Meaning (per Oracle field name + P6 UI + evidence) |
 |---|---|---|
 | `sched_calendar_on_relationship_lag` | `rcal_Successor` / `rcal_Predecessor` | Which calendar P6 uses to schedule relationship lag. Emerald Associates: lag "can be added to any relationship type and can be positive or negative. There are four calendar types available for scheduling lag, the predecessor activity calendar, the successor activity calendar, the 24-hour calendar and the project default calendar" [P6 Terms](https://www.emerald-associates.com/primavera-p6-terms-and-definitions.html). Empirical rule verified on real exports (see §2.1): with `rcal_Predecessor`, zero-duration successors keep the predecessor's window-end instant; with the default (`rcal_Successor`, or absent when no SCHEDOPTIONS row), successors snap to the next working instant. |
-| `sched_use_project_end_date_for_float` | `Y` / `N` | "Use project finish date for open ends": when Y, activities with no successors anchor LF at the project finish (scd_end) instead of their own EF. Both LIS10 files set Y. When absent (no SCHEDOPTIONS row), P6 default applies. |
-| `sched_float_type` | `FT_TF` / `FT_FF` | Float basis: total float (`FT_TF`, computed LS−ES) vs finish float (`FT_FF`, computed LF−EF). Both LIS10 files set `FT_FF`. When comparing engine TF against stored `total_float_hr_cnt`, use the matching basis; with FT_FF, LS−ES and LF−EF agree only approximately (a full-day identity subtlety for zero-duration rows). [03-xer-date-storage.md §6](03-xer-date-storage.md) |
-| `sched_retained_logic` | (enum) | Retained logic vs progress override vs actual dates — how P6 treats completed work in the forward pass. "Retained Logic": successors wait for the predecessor's ORIGINAL duration to elapse (retained logic); "Progress Override": remaining logic drives successors (overrides original); "Actual Dates": actuals drive. Not yet fully verified against these exports (both LIS10 files export actuals-dominated behavior). |
+| `sched_use_project_end_date_for_float` | `Y` / `N` | "Use project finish date for open ends": when Y, activities with no successors anchor LF at the project finish (scd_end) instead of their own EF. Both the reference project files set Y. When absent (no SCHEDOPTIONS row), P6 default applies. |
+| `sched_float_type` | `FT_TF` / `FT_FF` | Float basis: total float (`FT_TF`, computed LS−ES) vs finish float (`FT_FF`, computed LF−EF). Both the reference project files set `FT_FF`. When comparing engine TF against stored `total_float_hr_cnt`, use the matching basis; with FT_FF, LS−ES and LF−EF agree only approximately (a full-day identity subtlety for zero-duration rows). [03-xer-date-storage.md §6](03-xer-date-storage.md) |
+| `sched_retained_logic` | (enum) | Retained logic vs progress override vs actual dates — how P6 treats completed work in the forward pass. "Retained Logic": successors wait for the predecessor's ORIGINAL duration to elapse (retained logic); "Progress Override": remaining logic drives successors (overrides original); "Actual Dates": actuals drive. Not yet fully verified against these exports (both the reference project files export actuals-dominated behavior). |
 | `sched_lag_early_start_flag` | Y/N | Controls whether lag affects early start of the successor. Oracle publishes no prose; treat as research note. |
 | `sched_open_critical_flag` | Y/N | Whether open-ended activities are flagged critical. |
 | `sched_outer_depend_type` | (enum) | Cross-project (outer) dependency type. |
@@ -56,7 +56,7 @@ The SCHEDOPTIONS table maps to P6 EPPM Schedule Options. Oracle's data map lists
 
 **Question:** does `sched_calendar_on_relationship_lag=rcal_Predecessor` mean a zero-lag FS successor starts exactly at the predecessor's window-end instant, or does it only control how LAG HOURS are converted?
 
-**Evidence from real P6 15.2 EPPM exports (both LIS10 files set `rcal_Predecessor`):**
+**Evidence from real P6 15.2 EPPM exports (both the reference project files set `rcal_Predecessor`):**
 - A35301 (TT_FinMile, dur 0): FS 0-lag from A35291 whose EF is 2026-10-02 16:00. Stored ES = 2026-10-02 16:00 — the successor keeps the exact window-end instant. [03-xer-date-storage.md §4](03-xer-date-storage.md)
 - A35351 (TT_FinMile, dur 0): pred A35451 EF=2026-08-09 23:59 (data-date stamp) → stored ES=2026-08-12 16:00; FF 0-lag from A35241 EF=2026-08-12 08:00 → ES=2026-08-12 16:00. The 23:59 stamp did NOT snap to 08-12 08:00 — the successor resolved against the 08-12 08:00 predecessor and kept 16:00.
 - A22601 (TT_Task, dur 40h): FS 0-lag from completed A2260 with stored EF=2026-08-14 16:00 → stored ES=2026-08-17 08:00. A POSITIVE-duration successor snapped to the next working start.
@@ -70,7 +70,7 @@ The SCHEDOPTIONS table maps to P6 EPPM Schedule Options. Oracle's data map lists
 
 ## 3. Float for completed and in-progress activities
 
-- **Completed**: `total_float_hr_cnt` and `free_float_hr_cnt` are EMPTY (`''`) in real exports for all 65 completed rows in both LIS10 files. PyP6XER exposes `total_float_hr_cnt = None` for completed tasks. The engine must treat None as "no float", not 0. [03-xer-date-storage.md §2, §7](03-xer-date-storage.md)
+- **Completed**: `total_float_hr_cnt` and `free_float_hr_cnt` are EMPTY (`''`) in real exports for all 65 completed rows in both the reference project files. PyP6XER exposes `total_float_hr_cnt = None` for completed tasks. The engine must treat None as "no float", not 0. [03-xer-date-storage.md §2, §7](03-xer-date-storage.md)
 - **Completed**: stored `late_start_date`/`late_end_date` are REAL backward-pass values (e.g. A2200 LS=2026-09-15 08:00) — P6 does export late dates for completed rows, but the engine's own backward pass must not recompute them from the (stale) ES/EF stamps: pin completed LS/LF = ES/EF as computed from actuals (parity-verified; see 03-xer-date-storage.md §2 engine consequence).
 - **In-progress**: float computed on remaining work. Remaining early start = data date; remaining late dates from backward pass.
 

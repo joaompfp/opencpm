@@ -1,48 +1,53 @@
 # openCPM
 
-Open-source Critical Path Method engine — calendar-aware scheduling that
-replicates Primavera P6 semantics for XER files.
-
-## Architecture
+A critical path method engine with calendars, in pure Python (standard library only), that
+follows the scheduling rules of **Primavera P6** and **Microsoft Project**. It started as a
+prototype in 2026 and was replaced in December 2026 by the engine that
+[XERlock](https://github.com/joaompfp/xerlock) had grown, which reproduces real P6 exports far
+better. Because it has no dependencies it also runs in a browser under Pyodide, which is how
+XERlock uses it.
 
 ```
-opencpm/           core library (ZERO external dependencies)
-  model.py         Schedule / Activity / Calendar dataclasses
-  solver.py        CalendarTime arithmetic + Solver (forward/backward pass,
-                   float, constraints, critical path)
-xer_adapter/       XER import via PyP6XER -> core model objects
-tests/             synthetic validation + P6 parity harness
+opencpm/
+  worktime.py   working-time arithmetic on calendars (hours, never clock time)
+  core.py       result and link types, comparison with stored values, DCMA 12 Critical Path Test
+  p6.py         the P6 engine: forward and backward pass, float, constraints, progress, suspend/resume
+  msp.py        the Microsoft Project engine
+  xer.py        a .xer file in, the engine's dates out
+docs/RULES.md              every rule, with the setting or convention it follows
+docs/reference/            what P6 stores in a .xer, and how the engine compares with real exports
+tests/                     one rule per test, on the smallest network that shows it
 ```
 
-The core library is deliberately format-agnostic: it knows nothing about XER,
-P6, or Oracle. Adapters convert external formats into the model. Future UIs,
-APIs, and report tools build on the same core.
+## Use
 
-## Status (prototype)
+```python
+from opencpm import xer
 
-- Calendar-aware forward/backward pass with FS/SS/FF/SF + hour lags: WORKING
-  (verified on a hand-computed synthetic network)
-- Data date anchoring, actuals for completed activities: WORKING
-- Constraint handling v1: CS_MEO, CS_MSOA, CS_ALAP (pinned + cascade)
-- Critical path (TF=0 chain): WORKING
-- P6 parity on real LIS10-Draft 21: ES exact 16.6%, TF 32.8% — remaining gaps
-  are constraint semantics and backward-pass anchor behavior
-
-## Run
-
-```bash
-# synthetic validation
-python3 -c "import sys; sys.path.insert(0,'.'); sys.path.insert(0,'xer_adapter'); from tests.test_synthetic import main; main()"
-
-# P6 parity diff on a real XER
-python3 tests/validate_against_p6.py /path/to/file.xer
+r = xer.recalculate(open("file.xer", encoding="cp1252").read())
+r.dates[task_id].es, r.dates[task_id].tf      # the engine's early start and total float
+r.differences                                 # where the file's stored values disagree
 ```
 
-## Roadmap
+Or drive the engine directly: `opencpm.p6.schedule(tasks, links, calendars, default_calendar, options)`
+with `Task`, `Link` and `Options` from the same module.
 
-- [ ] Data date / retained logic modes
-- [ ] Free float
-- [ ] Baseline comparison + slippage
-- [ ] Edit layer (change duration, add/remove logic, re-solve)
-- [ ] Export computed XER
-- [ ] Remaining constraint types (SNET, FNET, MSO, MFO, ALAP secondary)
+## Status
+
+- Reproduces the three small bundled P6 samples (01, 02 and the XERlock sample) exactly; 03 differs only
+  where P6 stored an empty float and the engine says 0. The 4,217-activity sample (04, not committed: see samples/README.md) agrees on all but
+  106 activities, almost all the late dates of as-late-as-possible activities.
+- On two real P6 exports it agrees with the stored dates on all but 3 of 564 and 9 of 542
+  activities (docs/reference/04). Whether the rest is the engine or a stale file is not settled
+  without an F9 in P6.
+- Every rule is labelled as verified against P6/Project output or not (docs/RULES.md).
+
+## Test
+
+```
+python -m pytest
+```
+
+## Licence
+
+AGPL-3.0-or-later (see LICENSE), the same as XERlock.
