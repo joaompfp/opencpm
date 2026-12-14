@@ -186,9 +186,9 @@ def apply(doc: model.Document, op: dict, new_id: Callable[[], str] = lambda: str
     fn = OPERATIONS.get(op.get("op") if isinstance(op, dict) else None)
     if fn is None:
         raise OpError(f"unknown operation {op.get('op') if isinstance(op, dict) else op!r}")
-    recorded = fn(doc, op, new_id)      # every operation checks everything before it changes anything
-    doc.log.append(recorded)
-    return recorded
+    recorded = copy.deepcopy(fn(doc, op, new_id))   # every operation checks everything before it changes anything
+    doc.log.append(recorded)                         # a copy: the caller may reuse its dict for the next one
+    return copy.deepcopy(recorded)
 
 
 def replay(base: model.Document, log: list) -> model.Document:

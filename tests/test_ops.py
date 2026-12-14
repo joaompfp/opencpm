@@ -136,3 +136,15 @@ def test_a_new_activity_can_be_given_a_constraint_and_actual_dates():
     assert task.cstr_type == "CS_MSO" and str(task.cstr_date) == "2026-02-02 08:00:00"
     with pytest.raises(OpError, match="no field"):
         ops.apply(doc, {"op": "set", "activity": a, "field": "made_up", "value": "x"})
+
+
+def test_the_log_does_not_follow_a_dict_the_caller_reuses():
+    base = fresh()
+    doc = copy.deepcopy(base)
+    a, b = doc.activities[2].id, doc.activities[3].id
+    op = {"op": "delete_activity", "activity": a}
+    ops.apply(doc, op)
+    op["activity"] = b
+    ops.apply(doc, op)
+    assert [x["activity"] for x in doc.log] == [a, b]
+    assert ops.replay(base, doc.log) == doc
