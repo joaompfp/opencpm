@@ -204,3 +204,36 @@ def critical_path_test(engine: Engine, tasks, links, calendars, default_cal, opt
         "finish_delta_hrs": round_hours(delta),
         "absorbed_by_task_id": absorbed,
     }
+
+
+# ── Schedule log ──────────────────────────────────────────────────────────────
+
+@dataclass(frozen=True)
+class Applied:
+    """One place the engine moved a date by a rule rather than by the logic."""
+    kind: str
+    task_id: int
+
+
+@dataclass(frozen=True)
+class ScheduleLog:
+    """How a schedule was computed, as data: which engine, the options in effect, why it would refuse
+    (or None), what it warned about, and the rules it applied. Dates alone cannot answer "why does
+    this differ from the file"; this can."""
+    engine: str
+    options: dict
+    refusal: Optional[str]
+    warnings: tuple
+    applied: tuple
+
+    def counts(self) -> dict:
+        out: dict = {}
+        for a in self.applied:
+            out[a.kind] = out.get(a.kind, 0) + 1
+        return out
+
+
+def options_as_data(opts) -> dict:
+    """An Options dataclass as plain JSON-able values (datetimes as ISO strings)."""
+    from dataclasses import asdict
+    return {k: (v.isoformat() if isinstance(v, datetime) else v) for k, v in asdict(opts).items()}

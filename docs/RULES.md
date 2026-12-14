@@ -281,3 +281,20 @@ at a period's end), and refuses 185 with a reason (five files once refused for a
 levelling delay now match). What the corpus **cannot** prove is the
 uncovered list above, progress beyond three tasks per file, and any file with both
 progress and a status date. The per-file result is kept with the corpus, not in this library.
+
+## Analyses on top of the engine
+
+These read a computed schedule, or run the engine more than once. None changes a date the engine
+computes. Each result carries a `basis` string saying what it is, and a program that shows the
+number must show the basis with it. **Oracle status: none of them has an oracle**: P6 does not
+store these quantities for comparison, except where a row says otherwise.
+
+| Primitive | What it computes | Oracle |
+|---|---|---|
+| `paths.float_paths` | Driving chains numbered by lowest total float. Path 1 ends at the lowest-float activity with no unassigned driving successor (latest finish on a tie) and takes every driving predecessor back from it; path 2 does the same on what is left; up to a limit (P6 shows 20). Driving is the engine's own `driving_preds`. | Not verified: the numbering follows P6's published description of multiple float paths; no export with `float_path` data has been compared. |
+| `drag.drag` | **Theoretical CPM drag**: the project finish's movement, in working hours of the default calendar, when one activity's remaining duration is set to zero (or to a declared crashed duration) and nothing else changes. Unlimited resources; **not a realisable saving**, because shortening an activity costs resources the engine refuses to model. | None: a counterfactual. The basis string is part of the result. |
+| `redundant.redundant_links` | A relationship whose removal changes no early date, late date or float anywhere. A link that only gives a predecessor float is therefore *not* redundant. True of this schedule as it stands: other durations or constraints could make it bite. | None. |
+| `p6.schedule_logged` | The dates `schedule` gives, plus a `ScheduleLog`: engine, options in effect, refusal reason, warnings, and every place a rule moved a date (`actual_date_capped_at_data_date`, `held_to_planned_start`, `held_to_resume_date`). | The rules logged are the ones in the P6 section; the log only reports them. |
+| `halfstep.half_step` | Splits the finish movement between two snapshots into **progress** (the earlier network with the later data date, status and actual dates) and **replanning** (revised remaining durations, logic, constraints, calendars, added and removed activities), the AACE half-step method with progress applied first. The intermediate input is returned. The other order splits differently. | None: a method's answer, not a measurement of cause. |
+| `montecarlo.simulate` | Per activity: criticality index (share of iterations with float <= 0), sensitivity (Pearson correlation of its sampled duration with the finish) and a P10-P90 finish band. Independent triangular factors, seeded. | None: statistics under stated assumptions, not P6's QSRA. |
+| `csvin` | Activities and relationships from two CSV tables. Refuses unreadable rows by name. | n/a |

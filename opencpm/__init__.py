@@ -7,8 +7,10 @@ Primavera P6 and Microsoft Project.
                   DCMA 12 Critical Path Test
     opencpm.worktime  working-time arithmetic on a calendar
     opencpm.xer   a .xer file in, the engine's dates out
+    opencpm.paths, drag, redundant, halfstep, montecarlo   analyses on a computed schedule
+    opencpm.csvin activities and relationships from CSV
 
 Pure Python, standard library only: it also runs in a browser under Pyodide.
 """
 
-__version__ = "0.3.0"
+__version__ = "0.4.0"

@@ -162,6 +162,12 @@ class _Engine:
                 self.succs[l.pred].append(l)
         self.dates = {t.id: Dates() for t in tasks}
         self.dd = opts.data_date
+        # What the engine applied beyond a plain run, as data (see schedule_logged).
+        self.events: list = []
+
+    def _note(self, kind: str, task_id: int):
+        if (kind, task_id) not in self.events:
+            self.events.append((kind, task_id))
 
     def cal(self, t: Task) -> WorkCalendar:
         return self.cals.get(t.clndr_id) or self.default_cal or ALL_HOURS
@@ -224,6 +230,7 @@ class _Engine:
                 # An actual date after the data date holds nothing back: P6 does not let work it
                 # counts as done delay what follows it beyond the data date (docs/RULES.md).
                 if self.dd and actual > self.dd:
+                    self._note("actual_date_capped_at_data_date", p.id)
                     actual = self.dd
                 return max(self.lag_cal(l).add_working_hours(actual, l.lag_hrs), base)
         return self.lag_cal(l).add_working_hours(base, l.lag_hrs)
@@ -264,11 +271,13 @@ class _Engine:
         # Work not yet started waits for the project's planned start when that is later than the data date.
         if not t.started and self.opts.plan_start and self.opts.plan_start > floor:
             floor = self.opts.plan_start
+            self._note("held_to_planned_start", t.id)
         if t.status == ACTIVE and self.opts.progress_mode == "actual" and t.act_start and t.act_start > self.dd:
             floor = t.act_start
         # Suspended work picks up at the resume date, whatever the progress mode says about logic.
         if t.status == ACTIVE and t.suspend_date and t.resume_date and t.resume_date > floor:
             floor = t.resume_date
+            self._note("held_to_resume_date", t.id)
         starts, finishes = ([], []) if (t.status == ACTIVE and self.opts.progress_mode == "override") \
             else self.forward_candidates(t)
         if not t.started:
@@ -468,6 +477,20 @@ def schedule(tasks, links, calendars: dict, default_cal, opts: Options) -> dict:
     logic cannot be ordered. Completed activities keep None dates: P6 computes no
     early/late dates or float for them."""
     return _Engine(tasks, links, calendars, default_cal, opts).run()
+
+
+def schedule_logged(tasks, links, calendars: dict, default_cal, opts: Options):
+    """schedule() and the record of how it ran: (dates, ScheduleLog). Same dates as schedule(); the log
+    adds the options in effect, the warnings, and every place the engine moved a date by a rule rather
+    than by the logic (an actual date capped at the data date, work held to the planned start or to a
+    resume date). It does not refuse: a refusal is `refusal_reason`, carried in the log when there is one."""
+    e = _Engine(tasks, links, calendars, default_cal, opts)
+    dates = e.run()
+    log = cpm_core.ScheduleLog(
+        engine="p6", options=cpm_core.options_as_data(opts), refusal=refusal_reason(tasks, links, opts),
+        warnings=tuple(warnings(tasks, links, opts)),
+        applied=tuple(cpm_core.Applied(k, i) for k, i in e.events))
+    return dates, log
 
 
 def project_finish(tasks, links, calendars: dict, default_cal, opts: Options) -> Optional[datetime]:
