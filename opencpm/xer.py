@@ -259,11 +259,11 @@ def recalculate(text: str, project_id: Optional[str] = None) -> Recalculation:
     return recalculate_tables(tables, cals, default, project_id)
 
 
-def recalculate_tables(tables: dict, cals: dict, default, project_id: Optional[str] = None) -> Recalculation:
-    """`recalculate` on tables already read (from a .xer or from P6 XML) with their calendars."""
+def pick_project(tables: dict, project_id: Optional[str] = None) -> dict:
+    """The PROJECT row named, else the project that owns the most activities (a file often
+    carries empty baseline projects first). ValueError when there is none."""
     projects = tables.get("PROJECT", [])
     if project_id is None:
-        # The project that owns the most activities: a file often carries empty baseline projects first.
         counts: dict = {}
         for r in tables.get("TASK", []):
             counts[r.get("proj_id")] = counts.get(r.get("proj_id"), 0) + 1
@@ -271,6 +271,12 @@ def recalculate_tables(tables: dict, cals: dict, default, project_id: Optional[s
     project = next((p for p in projects if project_id is None or p.get("proj_id") == str(project_id)), None)
     if project is None:
         raise ValueError("no such project in the file")
+    return project
+
+
+def recalculate_tables(tables: dict, cals: dict, default, project_id: Optional[str] = None) -> Recalculation:
+    """`recalculate` on tables already read (from a .xer or from P6 XML) with their calendars."""
+    project = pick_project(tables, project_id)
     pid = project["proj_id"]
     sched = next((r for r in tables.get("SCHEDOPTIONS", []) if r.get("proj_id") == pid), {})
     tasks, links, opts = engine_input(tables.get("TASK", []), tables.get("TASKPRED", []), project, sched)

@@ -3,6 +3,19 @@
 A rule change always gets an entry here, so a program that pins a tag can read what moves when it
 upgrades.
 
+## 0.8.0
+
+The native document, read-only first step (XERlock#139, section 2). No date changes.
+
+- `opencpm.model`: a schedule as objects with their own UUID (project, WBS, activity, relationship, calendar). The
+  file's keys (`task_id`, `wbs_id`) are kept as provenance (`source`) and the file's row stays on each object
+  verbatim (`fields`), so reading a file in loses nothing. A repeated activity code is two activities.
+- `Document.projection()` derives the engine's input from the document, with the mapping between engine ids and
+  UUIDs. It hands the kept rows to `xer.engine_input`, so there is one mapping from rows to engine input; every
+  sample file recalculates identically from the document.
+- `from_tables(..., patterns=read.calendars)` carries P6 XML calendar patterns into the document (they are not in the tables).
+- `xer.pick_project` is the one place that chooses the project of a file (the one with most activities).
+
 ## 0.7.0
 
 Settings the engine ignored or assumed are now named (XERlock#139, Phase 0). No date changes.

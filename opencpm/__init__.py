@@ -9,9 +9,10 @@ Primavera P6 and Microsoft Project.
     opencpm.xer   a .xer file in, the engine's dates out
     opencpm.paths, drag, redundant, halfstep, montecarlo   analyses on a computed schedule
     opencpm.pmxml Primavera P6 XML as the tables a .xer has
+    opencpm.model the native document: objects with a UUID of their own, the engine's input derived from it
     opencpm.csvin activities and relationships from CSV
 
 Pure Python, standard library only: it also runs in a browser under Pyodide.
 """
 
-__version__ = "0.7.0"
+__version__ = "0.8.0"
