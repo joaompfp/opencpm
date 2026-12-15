@@ -3,6 +3,28 @@
 A rule change always gets an entry here, so a program that pins a tag can read what moves when it
 upgrades.
 
+## 0.12.0
+
+MSPDI read into the native document (XERlock#139, section 3). No date changes.
+
+- `opencpm.translate_mspdi_in.from_mspdi(xml, data_date=None)` returns `(document, loss)`. It reads calendars (a derived
+  calendar inherits its base's weekdays and exceptions; dated exceptions expand to single days), the outline as WBS
+  elements, tasks with duration, remaining work, actual dates and constraints, and links with type and lag.
+- What it cannot read it refuses by name (`OpError`) and never approximates: a project scheduled from its finish, a
+  duration or lag in elapsed or percent units, a link to a summary task or to a task not in the file, a working day with
+  no working times, calendars that inherit from each other in a loop, a constraint without its date, a file with no
+  status date and none given, elapsed or percent duration formats, a recurring calendar exception, a summary task with
+  predecessor links.
+- An inactive task (`Active 0`) is left out with its links, and the Loss counts them: Microsoft Project does not schedule it.
+- Calendar exceptions are read from `Calendar/Exceptions/Exception` (what Project 2007 and later write; when the list holds
+  anything it is the one read, as MPXJ does) and from the legacy `DayType 0` week days.
+- The `Loss` says what the document is not: it schedules under the rules the library models for **Primavera P6, not
+  Microsoft Project's own**, so a date calculated from it can differ from Project's; the file carries none of P6's
+  scheduling options, so the engine's assumed defaults apply and are named; Project's calculated dates and slack are not
+  read; every milestone is read as a start milestone (MSPDI does not tell them apart).
+- Checked by reading back what `to_mspdi` writes (same structure; the same placement once the same settings are set) and by
+  a fuzz that replaces any field with junk: the reader returns a document or raises `OpError`, nothing else.
+
 ## 0.11.0
 
 The document written as MSPDI (XERlock#139, section 3). No date changes.
