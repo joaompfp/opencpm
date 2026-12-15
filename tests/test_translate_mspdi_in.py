@@ -184,3 +184,9 @@ def test_a_summary_task_with_predecessors_is_refused_not_silently_unlinked():
 def test_an_elapsed_duration_is_refused_not_read_as_working_time(fmt):
     with pytest.raises(OpError, match="elapsed or percent units"):
         translate_mspdi_in.from_mspdi(mspdi(task(1, "A", extra=f"<DurationFormat>{fmt}</DurationFormat>")))
+
+
+def test_a_daily_exception_every_second_day_is_refused_not_read_as_every_day():
+    cal = _cal_with("<Exceptions>" + _exc("2026-03-02", "2026-03-06", extra="<Period>2</Period>") + "</Exceptions>")
+    with pytest.raises(OpError, match="recurring exception"):
+        translate_mspdi_in.from_mspdi(mspdi(OUTLINE, calendars=cal))

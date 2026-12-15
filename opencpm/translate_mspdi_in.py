@@ -154,7 +154,7 @@ def _calendars(root, loss) -> tuple:
             tp = _first(ex, "TimePeriod")
             if tp is None:
                 continue
-            if _t(ex, "Type") not in (None, "", "1") or (_t(ex, "EnteredByOccurrences") == "1" and _t(ex, "Occurrences") not in (None, "", "1")):
+            if _t(ex, "Type") not in (None, "", "1") or _t(ex, "Period") not in (None, "", "1") or (_t(ex, "EnteredByOccurrences") == "1" and _t(ex, "Occurrences") not in (None, "", "1")):
                 raise OpError(f"{what}: a recurring exception (Type {_t(ex, 'Type')}) is not read; give each day as a dated exception")
             exceptions.extend(dated(ex, *span(tp)))
         base = _t(c, "BaseCalendarUID")
