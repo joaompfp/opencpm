@@ -15,6 +15,7 @@ MSPDI read into the native document (XERlock#139, section 3). No date changes.
   no working times, calendars that inherit from each other in a loop, a constraint without its date, a file with no
   status date and none given, elapsed or percent duration formats, a recurring calendar exception, a summary task with
   predecessor links.
+- An inactive task (`Active 0`) is left out with its links, and the Loss counts them: Microsoft Project does not schedule it.
 - Calendar exceptions are read from `Calendar/Exceptions/Exception` (what Project 2007 and later write; when the list holds
   anything it is the one read, as MPXJ does) and from the legacy `DayType 0` week days.
 - The `Loss` says what the document is not: it schedules under the rules the library models for **Primavera P6, not

@@ -232,7 +232,12 @@ def from_mspdi(text: str, data_date: Optional[str] = None, new_id=None) -> tuple
 
     name = _t(root, "Name") or _t(root, "Title") or "MS Project import"
     tasks_el = _first(root, "Tasks")
-    raw = [t for t in (_kids(tasks_el, "Task") if tasks_el is not None else []) if _t(t, "UID") != "0" and _t(t, "OutlineLevel") != "0"]
+    every = [t for t in (_kids(tasks_el, "Task") if tasks_el is not None else []) if _t(t, "UID") != "0" and _t(t, "OutlineLevel") != "0"]
+    # An inactive task (Active 0) does not schedule in Microsoft Project and its links do not drive anything: it is left out, and said.
+    inactive = {_t(t, "UID") for t in every if _t(t, "Active") in ("0", "false")}
+    if any(_flag(t, "Summary") for t in every if _t(t, "UID") in inactive):
+        raise OpError("an inactive summary task is not read: its branch would have to be left out too")
+    raw = [t for t in every if _t(t, "UID") not in inactive]
     if not raw:
         raise OpError("the file holds no tasks")
 
@@ -277,6 +282,8 @@ def from_mspdi(text: str, data_date: Optional[str] = None, new_id=None) -> tuple
             continue
         for link in _kids(t, "PredecessorLink"):
             p = _t(link, "PredecessorUID")
+            if p in inactive:
+                continue
             if p in summary_uids:
                 raise OpError(f"task {_t(t, 'UID')} is linked to a summary task ({p}), which the document does not hold as an activity")
             if p not in ids:
@@ -306,6 +313,8 @@ def from_mspdi(text: str, data_date: Optional[str] = None, new_id=None) -> tuple
                       "what it assumes (Retained Logic, finish float, the predecessor's calendar for lags); set them with set_setting")
     loss.notes.append("Project's own calculated dates, slack and critical flags are not read; resources, costs, assignments, baselines, "
                       "custom fields and task notes are not carried")
+    if inactive:
+        loss.notes.append(f"{len(inactive)} inactive task(s) are not read: Microsoft Project does not schedule them, so neither does the document")
     if any(r["task_type"] == "TT_Mile" for r in task_rows):
         loss.notes.append("MSPDI does not tell a start milestone from a finish milestone: every milestone is read as a start milestone")
     if derived_any:

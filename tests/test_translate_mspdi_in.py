@@ -202,3 +202,14 @@ def test_xml_boolean_spellings_are_read_as_the_digits_are():
     assert [a.name for a in translate_mspdi_in.from_mspdi(words)[0].activities] == ["A", "B"]
     with pytest.raises(OpError, match="not a boolean"):
         translate_mspdi_in.from_mspdi(mspdi(OUTLINE).replace("<DayWorking>1<", "<DayWorking>yes<", 1))
+
+
+def test_an_inactive_task_is_left_out_with_its_links_and_the_loss_says_so():
+    """Project does not schedule an inactive task; reading it in would put work and logic in the schedule that Project has switched off."""
+    xml = mspdi(task(1, "All", 1, 1) + task(2, "A", 2) + task(3, "Off", 2, extra="<Active>0</Active>", links=[(2, 1, 0)])
+                + task(4, "C", 2, links=[(3, 1, 0), (2, 1, 0)]))
+    doc, loss = translate_mspdi_in.from_mspdi(xml)
+    assert [a.name for a in doc.activities] == ["A", "C"] and len(doc.relationships) == 1
+    assert any("1 inactive task" in n for n in loss.notes)
+    with pytest.raises(OpError, match="inactive summary"):
+        translate_mspdi_in.from_mspdi(mspdi(task(1, "All", 1, 1, extra="<Active>0</Active>") + task(2, "A", 2)))
