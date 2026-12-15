@@ -213,3 +213,11 @@ def test_an_inactive_task_is_left_out_with_its_links_and_the_loss_says_so():
     assert any("1 inactive task" in n for n in loss.notes)
     with pytest.raises(OpError, match="inactive summary"):
         translate_mspdi_in.from_mspdi(mspdi(task(1, "All", 1, 1, extra="<Active>0</Active>") + task(2, "A", 2)))
+
+
+def test_the_internal_derived_marker_never_reaches_the_document_or_the_xer_it_writes():
+    from opencpm import translate
+    doc, loss = translate_mspdi_in.from_mspdi(mspdi(task(1, "All", 1, 1) + task(2, "A", 2) + task(3, "B", 2)))      # neither has RemainingDuration
+    assert all("_derived_remaining" not in a.fields for a in doc.activities)
+    assert "_derived_remaining" not in translate.to_xer(doc)[0]
+    assert any("derived from its percent complete" in n for n in loss.notes)

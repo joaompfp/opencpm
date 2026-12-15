@@ -299,7 +299,7 @@ def from_mspdi(text: str, data_date: Optional[str] = None, new_id=None) -> tuple
             pred_rows.append({"task_pred_id": str(n), "task_id": _t(t, "UID"), "pred_task_id": p, "proj_id": "1",
                               "pred_proj_id": "1", "pred_type": kind, "lag_hr_cnt": f"{lag:g}"})
 
-    derived_any = any(r.pop("_derived_remaining") for r in task_rows)
+    derived_any = any([r.pop("_derived_remaining") for r in task_rows])      # every row is stripped; any() on a generator stops at the first
     project = {"proj_id": "1", "proj_short_name": name, "last_recalc_date": status}
     start = _stamp(_t(root, "StartDate"), "StartDate")
     if start:
