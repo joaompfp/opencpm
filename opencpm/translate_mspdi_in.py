@@ -51,6 +51,18 @@ def _first(el, tag):
     return k[0] if k else None
 
 
+def _flag(el, tag: str) -> bool:
+    """An xsd:boolean child: 1 or true, 0 or false (absent is false). Anything else is refused, not read as false."""
+    v = _t(el, tag)
+    if v is None or v == "":
+        return False
+    if v in ("1", "true"):
+        return True
+    if v in ("0", "false"):
+        return False
+    raise OpError(f"{tag}: {v!r} is not a boolean")
+
+
 def _num(text: Optional[str], what: str, default: float = 0.0) -> float:
     """A finite number of reasonable size, or a refusal naming where it was."""
     if text is None or text == "":
@@ -124,8 +136,8 @@ def _calendars(root, loss) -> tuple:
         def dated(wd, d0, d1):
             if d1 < d0 or (d1 - d0).days >= MAX_EXCEPTION_DAYS:
                 raise OpError(f"{what}: an exception from {d0} to {d1} is out of order or longer than {MAX_EXCEPTION_DAYS} days")
-            periods = _periods(wd, what) if _t(wd, "DayWorking") == "1" else []
-            if _t(wd, "DayWorking") == "1" and not periods:
+            periods = _periods(wd, what) if _flag(wd, "DayWorking") else []
+            if _flag(wd, "DayWorking") and not periods:
                 raise OpError(f"{what}: a working exception on {d0} gives no working times")
             return [{"date": (d0 + timedelta(days=i)).isoformat(), "periods": periods} for i in range((d1 - d0).days + 1)]
 
@@ -142,8 +154,8 @@ def _calendars(root, loss) -> tuple:
         for wd in (_kids(wds, "WeekDay") if wds is not None else []):
             kind = _t(wd, "DayType")
             if kind in {"1", "2", "3", "4", "5", "6", "7"}:
-                periods = _periods(wd, what) if _t(wd, "DayWorking") == "1" else []
-                if _t(wd, "DayWorking") == "1" and not periods:
+                periods = _periods(wd, what) if _flag(wd, "DayWorking") else []
+                if _flag(wd, "DayWorking") and not periods:
                     raise OpError(f"{what}: day {kind} is working but gives no working times")
                 days[kind] = periods
             elif kind == "0" and not listed:
@@ -154,13 +166,13 @@ def _calendars(root, loss) -> tuple:
             tp = _first(ex, "TimePeriod")
             if tp is None:
                 continue
-            if _t(ex, "Type") not in (None, "", "1") or _t(ex, "Period") not in (None, "", "1") or (_t(ex, "EnteredByOccurrences") == "1" and _t(ex, "Occurrences") not in (None, "", "1")):
+            if _t(ex, "Type") not in (None, "", "1") or _t(ex, "Period") not in (None, "", "1") or (_t(ex, "EnteredByOccurrences") in ("1", "true") and _t(ex, "Occurrences") not in (None, "", "1")):
                 raise OpError(f"{what}: a recurring exception (Type {_t(ex, 'Type')}) is not read; give each day as a dated exception")
             exceptions.extend(dated(ex, *span(tp)))
         base = _t(c, "BaseCalendarUID")
         raw[uid] = {"uid": uid, "name": name, "days": days, "exceptions": exceptions,
                     "base": None if base in (None, "", "-1") else base,
-                    "derived": _t(c, "IsBaseCalendar") == "0"}
+                    "derived": _t(c, "IsBaseCalendar") in ("0", "false")}
         if _first(c, "WorkWeeks") is not None:
             loss.notes.append(f"calendar {name!r} has work weeks (a pattern that applies from a date); they are not read")
 
@@ -199,7 +211,7 @@ def from_mspdi(text: str, data_date: Optional[str] = None, new_id=None) -> tuple
         raise OpError(f"not XML: {e}") from None
     if root.tag.rsplit("}", 1)[-1] != "Project":
         raise OpError("not an MSPDI file: the root element is not Project")
-    if _t(root, "ScheduleFromStart") == "0":
+    if (_t(root, "ScheduleFromStart") or "1") in ("0", "false"):
         raise OpError("this project is scheduled from its finish date, which the engine does not model")
     loss = translate.Loss()
     status = _stamp(_t(root, "StatusDate"), "StatusDate") or data_date
@@ -229,7 +241,7 @@ def from_mspdi(text: str, data_date: Optional[str] = None, new_id=None) -> tuple
     seen = set()
     root_id = "root"
     top = [t for t in raw if _t(t, "OutlineLevel") == "1"]
-    one_summary_root = len(top) == 1 and _t(top[0], "Summary") == "1"
+    one_summary_root = len(top) == 1 and _flag(top[0], "Summary")
     if not one_summary_root:
         wbs_rows.append({"wbs_id": root_id, "proj_id": "1", "wbs_short_name": name, "wbs_name": name, "parent_wbs_id": ""})
         loss.notes.append("the outline has no single top summary, so one WBS element named for the project holds it")
@@ -246,7 +258,7 @@ def from_mspdi(text: str, data_date: Optional[str] = None, new_id=None) -> tuple
             stack.pop()
         parent = stack[-1][1] if stack else ("" if one_summary_root else root_id)
         label = _t(t, "Name") or f"Task {uid}"
-        if _t(t, "Summary") == "1":
+        if _flag(t, "Summary"):
             code = _t(t, "WBS") or _t(t, "OutlineNumber") or uid
             wbs_rows.append({"wbs_id": uid, "proj_id": "1", "wbs_short_name": code, "wbs_name": label, "parent_wbs_id": parent})
             stack.append((level, uid))
@@ -259,7 +271,7 @@ def from_mspdi(text: str, data_date: Optional[str] = None, new_id=None) -> tuple
     summary_uids = {r["wbs_id"] for r in wbs_rows}
     pred_rows, n = [], 0
     for t in raw:
-        if _t(t, "Summary") == "1":
+        if _flag(t, "Summary"):
             if _kids(t, "PredecessorLink"):
                 raise OpError(f"summary task {_t(t, 'UID')} has predecessor links: a summary is a WBS element here, which holds no logic")
             continue
@@ -319,7 +331,7 @@ def _task(t, uid, label, wbs, default_cal, cal_uids) -> dict:
         remain = 0.0 if complete else total * (1 - pct / 100)
     if complete:
         remain = 0.0
-    milestone = _t(t, "Milestone") == "1"
+    milestone = _flag(t, "Milestone")
     cal = _t(t, "CalendarUID")
     row = {"task_id": uid, "proj_id": "1", "wbs_id": wbs, "task_type": "TT_Mile" if milestone else "TT_Task",
            "task_code": _t(t, "ID") or uid, "task_name": label,

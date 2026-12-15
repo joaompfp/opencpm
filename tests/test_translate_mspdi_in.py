@@ -190,3 +190,15 @@ def test_a_daily_exception_every_second_day_is_refused_not_read_as_every_day():
     cal = _cal_with("<Exceptions>" + _exc("2026-03-02", "2026-03-06", extra="<Period>2</Period>") + "</Exceptions>")
     with pytest.raises(OpError, match="recurring exception"):
         translate_mspdi_in.from_mspdi(mspdi(OUTLINE, calendars=cal))
+
+
+def test_xml_boolean_spellings_are_read_as_the_digits_are():
+    """xsd:boolean accepts true/false as well as 1/0; a reader that only knew the digits would turn every working day into a
+    non-working one without a word."""
+    plain = translate_mspdi_in.from_mspdi(mspdi(OUTLINE))[0]
+    words = mspdi(OUTLINE).replace("<DayWorking>1<", "<DayWorking>true<").replace("<DayWorking>0<", "<DayWorking>false<") \
+        .replace("<Summary>1<", "<Summary>true<").replace("<Summary>0<", "<Summary>false<")
+    assert translate_mspdi_in.from_mspdi(words)[0].calendars[0].weekdays == plain.calendars[0].weekdays
+    assert [a.name for a in translate_mspdi_in.from_mspdi(words)[0].activities] == ["A", "B"]
+    with pytest.raises(OpError, match="not a boolean"):
+        translate_mspdi_in.from_mspdi(mspdi(OUTLINE).replace("<DayWorking>1<", "<DayWorking>yes<", 1))
