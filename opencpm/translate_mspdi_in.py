@@ -119,30 +119,44 @@ def _calendars(root, loss) -> tuple:
         name = _t(c, "Name") or f"Calendar {uid}"
         days, exceptions = {}, []
         wds = _first(c, "WeekDays")
+        what = f"calendar {name!r}"
+
+        def dated(wd, d0, d1):
+            if d1 < d0 or (d1 - d0).days >= MAX_EXCEPTION_DAYS:
+                raise OpError(f"{what}: an exception from {d0} to {d1} is out of order or longer than {MAX_EXCEPTION_DAYS} days")
+            periods = _periods(wd, what) if _t(wd, "DayWorking") == "1" else []
+            if _t(wd, "DayWorking") == "1" and not periods:
+                raise OpError(f"{what}: a working exception on {d0} gives no working times")
+            return [{"date": (d0 + timedelta(days=i)).isoformat(), "periods": periods} for i in range((d1 - d0).days + 1)]
+
+        def span(tp):
+            try:
+                return (date.fromisoformat((_t(tp, "FromDate") or "")[:10]), date.fromisoformat((_t(tp, "ToDate") or "")[:10]))
+            except ValueError:
+                raise OpError(f"{what}: an exception has no readable dates") from None
+
+        # Project 2007 and later write the Exceptions list (and the legacy DayType 0 entries beside it for the same days);
+        # when the list holds anything it is the one read, as MPXJ and XERlock's reader do.
+        listed = _first(c, "Exceptions")
+        listed = _kids(listed, "Exception") if listed is not None else []
         for wd in (_kids(wds, "WeekDay") if wds is not None else []):
-            kind, working = _t(wd, "DayType"), _t(wd, "DayWorking")
-            what = f"calendar {name!r}"
+            kind = _t(wd, "DayType")
             if kind in {"1", "2", "3", "4", "5", "6", "7"}:
-                periods = _periods(wd, what) if working == "1" else []
-                if working == "1" and not periods:
+                periods = _periods(wd, what) if _t(wd, "DayWorking") == "1" else []
+                if _t(wd, "DayWorking") == "1" and not periods:
                     raise OpError(f"{what}: day {kind} is working but gives no working times")
                 days[kind] = periods
-            elif kind == "0":
+            elif kind == "0" and not listed:
                 tp = _first(wd, "TimePeriod")
-                if tp is None:
-                    continue
-                try:
-                    d0 = date.fromisoformat((_t(tp, "FromDate") or "")[:10])
-                    d1 = date.fromisoformat((_t(tp, "ToDate") or "")[:10])
-                except ValueError:
-                    raise OpError(f"{what}: an exception has no readable dates") from None
-                if d1 < d0 or (d1 - d0).days >= MAX_EXCEPTION_DAYS:
-                    raise OpError(f"{what}: an exception from {d0} to {d1} is out of order or longer than {MAX_EXCEPTION_DAYS} days")
-                periods = _periods(wd, what) if working == "1" else []
-                if working == "1" and not periods:
-                    raise OpError(f"{what}: a working exception on {d0} gives no working times")
-                exceptions.extend({"date": (d0 + timedelta(days=i)).isoformat(), "periods": periods}
-                                  for i in range((d1 - d0).days + 1))
+                if tp is not None:
+                    exceptions.extend(dated(wd, *span(tp)))
+        for ex in listed:
+            tp = _first(ex, "TimePeriod")
+            if tp is None:
+                continue
+            if _t(ex, "Type") not in (None, "", "1") or (_t(ex, "EnteredByOccurrences") == "1" and _t(ex, "Occurrences") not in (None, "", "1")):
+                raise OpError(f"{what}: a recurring exception (Type {_t(ex, 'Type')}) is not read; give each day as a dated exception")
+            exceptions.extend(dated(ex, *span(tp)))
         base = _t(c, "BaseCalendarUID")
         raw[uid] = {"uid": uid, "name": name, "days": days, "exceptions": exceptions,
                     "base": None if base in (None, "", "-1") else base,
@@ -246,6 +260,8 @@ def from_mspdi(text: str, data_date: Optional[str] = None, new_id=None) -> tuple
     pred_rows, n = [], 0
     for t in raw:
         if _t(t, "Summary") == "1":
+            if _kids(t, "PredecessorLink"):
+                raise OpError(f"summary task {_t(t, 'UID')} has predecessor links: a summary is a WBS element here, which holds no logic")
             continue
         for link in _kids(t, "PredecessorLink"):
             p = _t(link, "PredecessorUID")
@@ -287,6 +303,9 @@ def from_mspdi(text: str, data_date: Optional[str] = None, new_id=None) -> tuple
 
 def _task(t, uid, label, wbs, default_cal, cal_uids) -> dict:
     what = f"task {uid}"
+    for tag in ("DurationFormat", "RemainingDurationFormat"):
+        if _t(t, tag) in _ELAPSED_OR_PERCENT:
+            raise OpError(f"{what}: the duration is in elapsed or percent units ({tag} {_t(t, tag)}), which are not read")
     total = _hours(_t(t, "Duration"), f"{what}, Duration")
     if total is None:
         raise OpError(f"{what}: has no duration")

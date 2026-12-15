@@ -140,3 +140,47 @@ def test_damaged_files_are_refused_by_name_never_with_a_crash():
             translate_mspdi_in.from_mspdi(bad)
         except OpError:
             pass
+
+
+def _cal_with(exceptions_xml, legacy_xml=""):
+    days = "".join(f"<WeekDay><DayType>{d}</DayType><DayWorking>1</DayWorking><WorkingTimes><WorkingTime><FromTime>08:00:00</FromTime><ToTime>16:00:00</ToTime></WorkingTime></WorkingTimes></WeekDay>" for d in range(2, 7))
+    return (f"<Calendars><Calendar><UID>1</UID><Name>Std</Name><IsBaseCalendar>1</IsBaseCalendar><WeekDays>{days}{legacy_xml}</WeekDays>"
+            f"{exceptions_xml}</Calendar></Calendars>")
+
+
+def _exc(frm, to, working=0, type_="1", extra=""):
+    return (f"<Exception><EnteredByOccurrences>0</EnteredByOccurrences><TimePeriod><FromDate>{frm}T00:00:00</FromDate><ToDate>{to}T23:59:00</ToDate></TimePeriod>"
+            f"<Occurrences>1</Occurrences><Type>{type_}</Type><DayWorking>{working}</DayWorking>{extra}</Exception>")
+
+
+def test_holidays_in_the_exceptions_collection_are_read():
+    """Project 2007 and later write calendar exceptions under Calendar/Exceptions, not as DayType 0 week days."""
+    cal = _cal_with("<Exceptions>" + _exc("2026-04-03", "2026-04-03") + _exc("2026-05-01", "2026-05-02") + "</Exceptions>")
+    doc, _ = translate_mspdi_in.from_mspdi(mspdi(OUTLINE, calendars=cal))
+    assert [(e["date"], e["periods"]) for e in doc.calendars[0].exceptions] == [("2026-04-03", []), ("2026-05-01", []), ("2026-05-02", [])]
+
+
+def test_a_working_exception_carries_its_times_and_the_list_wins_over_the_legacy_entries():
+    legacy = "<WeekDay><DayType>0</DayType><DayWorking>0</DayWorking><TimePeriod><FromDate>2026-07-01T00:00:00</FromDate><ToDate>2026-07-01T23:59:00</ToDate></TimePeriod></WeekDay>"
+    times = "<WorkingTimes><WorkingTime><FromTime>08:00:00</FromTime><ToTime>12:00:00</ToTime></WorkingTime></WorkingTimes>"
+    cal = _cal_with("<Exceptions>" + _exc("2026-04-04", "2026-04-04", working=1, extra=times) + "</Exceptions>", legacy)
+    doc, _ = translate_mspdi_in.from_mspdi(mspdi(OUTLINE, calendars=cal))
+    assert [(e["date"], e["periods"]) for e in doc.calendars[0].exceptions] == [("2026-04-04", [{"start": "08:00", "finish": "12:00"}])]
+
+
+def test_a_recurring_exception_is_refused_not_dropped():
+    cal = _cal_with("<Exceptions>" + _exc("2026-04-03", "2026-12-31", type_="6") + "</Exceptions>")
+    with pytest.raises(OpError, match="recurring exception"):
+        translate_mspdi_in.from_mspdi(mspdi(OUTLINE, calendars=cal))
+
+
+def test_a_summary_task_with_predecessors_is_refused_not_silently_unlinked():
+    xml = mspdi(task(1, "Before") + task(2, "Sum", 1, 1, links=[(1, 1, 0)]) + task(3, "Inside", 2))
+    with pytest.raises(OpError, match="summary task 2 has predecessor links"):
+        translate_mspdi_in.from_mspdi(xml)
+
+
+@pytest.mark.parametrize("fmt", ["8", "6", "20"])
+def test_an_elapsed_duration_is_refused_not_read_as_working_time(fmt):
+    with pytest.raises(OpError, match="elapsed or percent units"):
+        translate_mspdi_in.from_mspdi(mspdi(task(1, "A", extra=f"<DurationFormat>{fmt}</DurationFormat>")))

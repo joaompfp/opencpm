@@ -13,7 +13,10 @@ MSPDI read into the native document (XERlock#139, section 3). No date changes.
 - What it cannot read it refuses by name (`OpError`) and never approximates: a project scheduled from its finish, a
   duration or lag in elapsed or percent units, a link to a summary task or to a task not in the file, a working day with
   no working times, calendars that inherit from each other in a loop, a constraint without its date, a file with no
-  status date and none given.
+  status date and none given, elapsed or percent duration formats, a recurring calendar exception, a summary task with
+  predecessor links.
+- Calendar exceptions are read from `Calendar/Exceptions/Exception` (what Project 2007 and later write; when the list holds
+  anything it is the one read, as MPXJ does) and from the legacy `DayType 0` week days.
 - The `Loss` says what the document is not: it schedules under the rules the library models for **Primavera P6, not
   Microsoft Project's own**, so a date calculated from it can differ from Project's; the file carries none of P6's
   scheduling options, so the engine's assumed defaults apply and are named; Project's calculated dates and slack are not
